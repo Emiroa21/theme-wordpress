@@ -1,0 +1,32 @@
+{
+  "name": "wordpress-theme-studio",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Estudio privado de desarrollo de temas de bloques y plugins de WordPress (PHP.wasm + SQLite).",
+  "packageManager": "pnpm@11.18.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "typecheck": "tsc -b",
+    "codegen": "pnpm --filter @workspace/api-spec codegen",
+    "lint:spec": "pnpm --filter @workspace/api-spec lint",
+    "dev": "pnpm --parallel --filter @workspace/api-server --filter @workspace/theme-studio dev",
+    "test": "pnpm -r --if-present test",
+    "wp:status": "tsx scripts/wp.ts status",
+    "wp:sync": "tsx scripts/wp.ts sync",
+    "wp:export": "tsx scripts/wp.ts export",
+    "wp:check": "tsx scripts/wp.ts check",
+    "wp:reset": "tsx scripts/wp.ts reset",
+    "test:puente": "tsx scripts/puente-tests.ts",
+    "test:puente:e2e": "tsx scripts/puente-e2e.ts"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@workspace/wordpress-runtime": "workspace:*",
+    "prettier": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:"
+  }
+}

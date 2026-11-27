@@ -1,0 +1,9 @@
+# Archivos de desarrollo que no viajan en el ZIP del plugin (los lee el exportador del estudio).
+# Los bloques compilados (build/) sí se incluyen.
+src
+node_modules
+package.json
+package-lock.json
+pnpm-lock.yaml
+tsconfig.json
+*.map

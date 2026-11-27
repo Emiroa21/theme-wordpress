@@ -1,0 +1,65 @@
+/*
+Theme Name: Studio Theme
+Theme URI:
+Author: Studio
+Description: Tema de bloques neutro del estudio, punto de partida para un tema propio.
+Requires at least: 6.6
+Tested up to: 7.1
+Requires PHP: 7.4
+Version: 0.2.0
+License: GNU General Public License v2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+Text Domain: studio-theme
+*/
+
+/*
+ * Casi todo el diseño vive en theme.json. Aquí solo hay lo que theme.json no
+ * expresa: el estilo «Tarjeta» del bloque Grupo y pequeños ajustes de accesibilidad.
+ * Todo usa variables de theme.json (--wp--preset--* y --wp--custom--*).
+ */
+
+.wp-block-group.is-style-studio-card {
+	background-color: var(--wp--preset--color--base);
+	border: 1px solid var(--wp--preset--color--border);
+	border-radius: var(--wp--custom--radius--medium);
+	box-shadow: var(--wp--custom--shadow--card);
+}
+
+/* Una tarjeta con fondo propio (p. ej. el plan destacado) no necesita borde. */
+.wp-block-group.is-style-studio-card.has-background {
+	border-color: transparent;
+}
+
+.wp-block-group.is-style-studio-card > :first-child {
+	margin-block-start: 0;
+}
+
+/* Botón «contorno»: usa el acento en lugar del color de texto heredado. */
+.wp-block-button.is-style-outline > .wp-block-button__link:not(.has-text-color) {
+	color: var(--wp--preset--color--accent);
+	border-color: currentColor;
+}
+
+.wp-block-button.is-style-outline > .wp-block-button__link:hover {
+	background-color: var(--wp--preset--color--accent);
+	color: var(--wp--preset--color--accent-contrast);
+}
+
+/* Preguntas frecuentes: indicador claro y área de clic cómoda. */
+.wp-block-details summary {
+	cursor: pointer;
+	font-weight: 600;
+}
+
+/* Enlace para saltar al contenido visible al enfocar con el teclado. */
+.skip-link.screen-reader-text:focus {
+	background-color: var(--wp--preset--color--base);
+	color: var(--wp--preset--color--contrast);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	* {
+		scroll-behavior: auto !important;
+		transition: none !important;
+	}
+}

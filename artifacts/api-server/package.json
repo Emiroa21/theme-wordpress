@@ -1,0 +1,32 @@
+{
+  "name": "@workspace/api-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "API del estudio (Express 5): /api/studio/*, proxy /api/wordpress/* y exportaciones.",
+  "scripts": {
+    "dev": "tsx watch --clear-screen=false src/dev.ts",
+    "start": "tsx src/index.ts",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@workspace/api-zod": "workspace:*",
+    "@workspace/wordpress-runtime": "workspace:*",
+    "archiver": "catalog:",
+    "express": "catalog:",
+    "pino": "catalog:",
+    "pino-http": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/archiver": "catalog:",
+    "@types/express": "catalog:",
+    "@types/node": "catalog:",
+    "@types/supertest": "catalog:",
+    "pino-pretty": "catalog:",
+    "supertest": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

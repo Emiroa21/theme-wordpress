@@ -1,0 +1,1072 @@
+openapi: 3.1.0
+info:
+  title: WordPress Theme Studio API
+  version: 0.1.0
+  summary: API privada del estudio (solo NODE_ENV=development).
+  description: |
+    Contrato único entre `artifacts/api-server` y `artifacts/theme-studio`.
+    Orval genera a partir de este archivo `@workspace/api-client-react` y `@workspace/api-zod`.
+
+    Todas las rutas `/studio/*` exigen `NODE_ENV=development` y un `Origin`/`Referer`
+    del mismo origen; si no se cumplen responden 403 `FORBIDDEN_ORIGIN` o 404.
+
+    `/api/wordpress/*` es un proxy HTTP crudo hacia el WordPress en ejecución
+    (sitio, wp-admin, REST, subidas). Queda fuera de este contrato: no tiene tipos
+    ni hooks generados. Mientras el runtime arranca responde 503 con `Retry-After`.
+  license:
+    name: GPL-2.0-or-later
+    identifier: GPL-2.0-or-later
+servers:
+  - url: /api
+tags:
+  - name: health
+    description: Comprobación de salud del servidor.
+  - name: studio
+    description: Acciones del estudio.
+
+paths:
+  /healthz:
+    get:
+      tags: [health]
+      operationId: getHealth
+      summary: Comprobación de salud
+      responses:
+        '200':
+          description: Servidor activo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+
+  /studio:
+    get:
+      tags: [studio]
+      operationId: getStudio
+      summary: Estado general del estudio
+      description: Ajustes, estado del runtime, tema, plugin, exportaciones, retención, almacenamiento y actividad.
+      responses:
+        '200':
+          description: Estado actual.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudioState'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /studio/login:
+    get:
+      tags: [studio]
+      operationId: studioLogin
+      summary: Acceso rápido al administrador de WordPress
+      description: |
+        Crea las cookies de autenticación estándar de WordPress para el administrador
+        y redirige a wp-admin. Se usa por navegación (enlace), no con fetch.
+      parameters:
+        - name: redirect
+          in: query
+          required: false
+          description: Destino dentro de wp-admin.
+          schema:
+            type: string
+            enum: [dashboard, site-editor]
+            default: dashboard
+      responses:
+        '302':
+          description: Redirección a wp-admin.
+          headers:
+            Location:
+              schema:
+                type: string
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/RuntimeStarting'
+
+  /studio/files:
+    get:
+      tags: [studio]
+      operationId: listFiles
+      summary: Árbol de archivos fuente del tema y del plugin
+      parameters:
+        - $ref: '#/components/parameters/OptionalSourceRoot'
+      responses:
+        '200':
+          description: Árboles de archivos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FileTreeList'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /studio/file:
+    get:
+      tags: [studio]
+      operationId: getFile
+      summary: Leer un archivo fuente
+      description: La ruta se resuelve con realpath y debe quedar dentro de la raíz indicada. Máx. 1 MB.
+      parameters:
+        - $ref: '#/components/parameters/SourceRoot'
+        - $ref: '#/components/parameters/SourcePath'
+      responses:
+        '200':
+          description: Contenido del archivo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FileContent'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+    put:
+      tags: [studio]
+      operationId: saveFile
+      summary: Guardar un archivo fuente (con validación previa)
+      description: |
+        Valida antes de escribir (esquema de theme.json, sintaxis PHP con token_get_all,
+        JSON y sintaxis JS). Si hay diagnósticos de nivel `error` responde 422 y no escribe.
+        Escritura atómica; 409 si `expectedSha256` no coincide con el archivo en disco.
+        Solo se permiten archivos existentes o nuevos con extensión admitida dentro de la raíz.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveFileRequest'
+      responses:
+        '200':
+          description: Archivo guardado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SaveFileResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '422':
+          description: La validación encontró errores; no se escribió nada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationFailed'
+
+  /studio/file/validate:
+    post:
+      tags: [studio]
+      operationId: validateFile
+      summary: Validar contenido sin guardarlo
+      description: Validación en seco para el editor en vivo. Nunca escribe en disco ni ejecuta el código.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ValidateFileRequest'
+      responses:
+        '200':
+          description: Resultado de la validación.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+
+  /studio/settings:
+    put:
+      tags: [studio]
+      operationId: updateSettings
+      summary: Guardar la marca
+      description: Escribe style.css, theme.json y studio.config.json en una transacción por lotes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudioSettings'
+      responses:
+        '200':
+          description: Ajustes guardados.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudioSettings'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          description: theme.json resultante inválido; no se escribió nada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationFailed'
+
+  /studio/sync:
+    post:
+      tags: [studio]
+      operationId: syncTheme
+      summary: Sincronizar el Editor del sitio con los archivos del tema
+      responses:
+        '200':
+          description: Sincronización completada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncResult'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/RuntimeStarting'
+
+  /studio/export:
+    post:
+      tags: [studio]
+      operationId: createExport
+      summary: Crear una exportación
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateExportRequest'
+      responses:
+        '201':
+          description: Exportación creada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportRecord'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/RuntimeStarting'
+        '507':
+          $ref: '#/components/responses/InsufficientStorage'
+
+  /studio/download/{id}:
+    get:
+      tags: [studio]
+      operationId: downloadExport
+      summary: Descargar una exportación
+      description: El archivo queda fijado mientras se descarga y no puede borrarse. Se usa como enlace.
+      parameters:
+        - $ref: '#/components/parameters/ExportId'
+      responses:
+        '200':
+          description: Archivo de la exportación.
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+          content:
+            application/zip:
+              schema:
+                type: string
+                contentEncoding: binary
+            application/sql:
+              schema:
+                type: string
+                contentEncoding: binary
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /studio/exports/{id}:
+    delete:
+      tags: [studio]
+      operationId: deleteExport
+      summary: Borrar una exportación
+      parameters:
+        - $ref: '#/components/parameters/ExportId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeleteExportRequest'
+      responses:
+        '204':
+          description: Exportación borrada.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /studio/export-limits:
+    put:
+      tags: [studio]
+      operationId: updateExportLimits
+      summary: Configurar límites de espacio
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExportLimits'
+      responses:
+        '200':
+          description: Límites guardados.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StorageInfo'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /studio/export-retention:
+    put:
+      tags: [studio]
+      operationId: updateExportRetention
+      summary: Configurar la retención de copias privadas
+      description: Cambiar la política no acorta la vida de las copias existentes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExportRetention'
+      responses:
+        '200':
+          description: Retención guardada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportRetention'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /studio/preview:
+    get:
+      tags: [studio]
+      operationId: getPreviewInfo
+      summary: Datos para la vista previa multidispositivo
+      responses:
+        '200':
+          description: URLs y viewports disponibles.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PreviewInfo'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /studio/blueprint:
+    get:
+      tags: [studio]
+      operationId: getBlueprint
+      summary: Leer el blueprint de inicialización
+      responses:
+        '200':
+          description: Contenido de wordpress/studio.blueprint.json.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudioBlueprint'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    put:
+      tags: [studio]
+      operationId: updateBlueprint
+      summary: Guardar el blueprint de inicialización
+      description: Se aplica en la próxima instalación nueva o tras wp:reset; no modifica el sitio actual.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudioBlueprint'
+      responses:
+        '200':
+          description: Blueprint guardado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudioBlueprint'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+components:
+  parameters:
+    SourceRoot:
+      name: root
+      in: query
+      required: true
+      schema:
+        $ref: '#/components/schemas/SourceRoot'
+    OptionalSourceRoot:
+      name: root
+      in: query
+      required: false
+      schema:
+        $ref: '#/components/schemas/SourceRoot'
+    SourcePath:
+      name: path
+      in: query
+      required: true
+      description: Ruta relativa a la raíz, con separador `/`.
+      schema:
+        $ref: '#/components/schemas/RelativePath'
+    ExportId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  headers:
+    RetryAfter:
+      description: Segundos recomendados antes de reintentar.
+      schema:
+        type: integer
+        minimum: 1
+
+  responses:
+    BadRequest:
+      description: Petición inválida.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    Forbidden:
+      description: Fuera de modo desarrollo u origen no permitido.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    NotFound:
+      description: No encontrado.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    Conflict:
+      description: Conflicto (exportación en uso, archivo modificado o tarea en curso).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    TooLarge:
+      description: El archivo supera 1 MB.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    InternalError:
+      description: Error interno; no se dejaron archivos incompletos.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    RuntimeStarting:
+      description: El runtime de WordPress todavía está arrancando.
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    InsufficientStorage:
+      description: Se superó un límite de espacio (`EXPORT_SPACE_LIMIT`).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+
+  schemas:
+    ApiErrorCode:
+      type: string
+      enum:
+        - BAD_REQUEST
+        - FORBIDDEN_ORIGIN
+        - NOT_DEVELOPMENT
+        - NOT_FOUND
+        - PATH_OUTSIDE_ROOT
+        - FILE_TOO_LARGE
+        - FILE_CHANGED
+        - VALIDATION_FAILED
+        - RUNTIME_STARTING
+        - RUNTIME_ERROR
+        - SYNC_FAILED
+        - CIRCULAR_REFERENCE
+        - EXPORT_FAILED
+        - EXPORT_IN_USE
+        - EXPORT_SPACE_LIMIT
+        - CONFIRMATION_REQUIRED
+        - BUSY
+        - INTERNAL
+
+    ApiError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          $ref: '#/components/schemas/ApiErrorCode'
+        message:
+          type: string
+          description: Mensaje en español apto para mostrar al usuario.
+        details:
+          type: object
+          additionalProperties: true
+
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+
+    RuntimeStatus:
+      type: object
+      required: [state]
+      properties:
+        state:
+          type: string
+          enum: [starting, ready, error]
+        phpVersion:
+          type: string
+          examples: ['8.3']
+        wordpressVersion:
+          type: string
+        startedAt:
+          type: string
+          format: date-time
+        error:
+          type: string
+          description: Motivo del fallo cuando state = error.
+
+    HexColor:
+      type: string
+      pattern: '^#[0-9a-fA-F]{6}$'
+
+    StudioSettings:
+      type: object
+      required: [studioName, themeName, author, description, accentColor]
+      properties:
+        studioName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        themeName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        author:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 500
+        accentColor:
+          $ref: '#/components/schemas/HexColor'
+
+    PackageInfo:
+      type: object
+      required: [slug, name, version, fileCount]
+      properties:
+        slug:
+          type: string
+        name:
+          type: string
+        version:
+          type: string
+        fileCount:
+          type: integer
+          minimum: 0
+
+    ThemeInfo:
+      allOf:
+        - $ref: '#/components/schemas/PackageInfo'
+        - type: object
+          required: [templates, parts, patterns]
+          properties:
+            templates:
+              type: array
+              items:
+                type: string
+            parts:
+              type: array
+              items:
+                type: string
+            patterns:
+              type: array
+              items:
+                type: string
+
+    PluginInfo:
+      allOf:
+        - $ref: '#/components/schemas/PackageInfo'
+        - type: object
+          required: [blocks]
+          properties:
+            blocks:
+              type: array
+              items:
+                type: string
+
+    ExportType:
+      type: string
+      enum: [theme, plugin, puente, backup, sql]
+
+    SqlTarget:
+      type: string
+      enum: [mysql84, mariadb1011]
+      description: Motor de destino del volcado; mariadb1011 aplica la conversión de collations.
+
+    ExportRecord:
+      type: object
+      required: [id, type, fileName, sizeBytes, createdAt, inUse]
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/ExportType'
+        fileName:
+          type: string
+          examples: [studio-theme-2026-11-27.zip]
+        sizeBytes:
+          type: integer
+          minimum: 0
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: [string, 'null']
+          format: date-time
+          description: Solo copias privadas (backup, sql) con retención activa.
+        inUse:
+          type: boolean
+          description: Fijada por una descarga en curso.
+        sqlTarget:
+          $ref: '#/components/schemas/SqlTarget'
+
+    ExportLimits:
+      type: object
+      required: [perFileBytes, totalBytes, reservedFreeBytes]
+      description: 1 MB–1 TB cada uno; perFileBytes no puede superar totalBytes.
+      properties:
+        perFileBytes:
+          type: integer
+          minimum: 1048576
+          maximum: 1099511627776
+          default: 536870912
+        totalBytes:
+          type: integer
+          minimum: 1048576
+          maximum: 1099511627776
+          default: 2147483648
+        reservedFreeBytes:
+          type: integer
+          minimum: 1048576
+          maximum: 1099511627776
+          default: 134217728
+
+    StorageInfo:
+      type: object
+      required: [limits, usedBytes, diskFreeBytes]
+      properties:
+        limits:
+          $ref: '#/components/schemas/ExportLimits'
+        usedBytes:
+          type: integer
+          minimum: 0
+        diskFreeBytes:
+          type: integer
+          minimum: 0
+
+    ExportRetention:
+      type: object
+      required: [days]
+      properties:
+        days:
+          description: Días de vida de copias privadas (backup, sql); null = sin borrado automático.
+          oneOf:
+            - type: integer
+              minimum: 1
+              maximum: 365
+            - type: 'null'
+
+    ActivityEntry:
+      type: object
+      required: [id, kind, message, at]
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum: [settings, sync, export, delete, file, blueprint, runtime]
+        message:
+          type: string
+          examples: [Tema sincronizado]
+        at:
+          type: string
+          format: date-time
+
+    StudioState:
+      type: object
+      required: [settings, runtime, theme, plugin, exports, retention, storage, activity]
+      properties:
+        settings:
+          $ref: '#/components/schemas/StudioSettings'
+        runtime:
+          $ref: '#/components/schemas/RuntimeStatus'
+        theme:
+          $ref: '#/components/schemas/ThemeInfo'
+        plugin:
+          $ref: '#/components/schemas/PluginInfo'
+        exports:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExportRecord'
+        retention:
+          $ref: '#/components/schemas/ExportRetention'
+        storage:
+          $ref: '#/components/schemas/StorageInfo'
+        activity:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActivityEntry'
+
+    SourceRoot:
+      type: string
+      enum: [theme, plugin]
+
+    RelativePath:
+      type: string
+      minLength: 1
+      maxLength: 512
+      pattern: '^(?!/)(?!.*(^|/)\.\.(/|$))[A-Za-z0-9._\-/]+$'
+
+    FileNode:
+      type: object
+      required: [name, path, type]
+      properties:
+        name:
+          type: string
+        path:
+          type: string
+        type:
+          type: string
+          enum: [file, directory]
+        sizeBytes:
+          type: integer
+          minimum: 0
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/FileNode'
+
+    FileTree:
+      type: object
+      required: [root, label, nodes]
+      properties:
+        root:
+          $ref: '#/components/schemas/SourceRoot'
+        label:
+          type: string
+        nodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/FileNode'
+
+    FileTreeList:
+      type: object
+      required: [trees]
+      properties:
+        trees:
+          type: array
+          items:
+            $ref: '#/components/schemas/FileTree'
+
+    FileLanguage:
+      type: string
+      enum: [php, json, js, ts, css, html, markdown, text]
+
+    FileContent:
+      type: object
+      required: [root, path, content, sizeBytes, sha256, language, editable]
+      properties:
+        root:
+          $ref: '#/components/schemas/SourceRoot'
+        path:
+          type: string
+        content:
+          type: string
+        sizeBytes:
+          type: integer
+          minimum: 0
+          maximum: 1048576
+        sha256:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+        language:
+          $ref: '#/components/schemas/FileLanguage'
+        editable:
+          type: boolean
+
+    ValidateFileRequest:
+      type: object
+      required: [root, path, content]
+      properties:
+        root:
+          $ref: '#/components/schemas/SourceRoot'
+        path:
+          $ref: '#/components/schemas/RelativePath'
+        content:
+          type: string
+          maxLength: 1048576
+
+    SaveFileRequest:
+      allOf:
+        - $ref: '#/components/schemas/ValidateFileRequest'
+        - type: object
+          properties:
+            expectedSha256:
+              type: [string, 'null']
+              pattern: '^[a-f0-9]{64}$'
+              description: sha256 leído al abrir; null para crear un archivo nuevo.
+
+    Diagnostic:
+      type: object
+      required: [severity, message, line, column, source]
+      properties:
+        severity:
+          type: string
+          enum: [error, warning]
+        message:
+          type: string
+        line:
+          type: integer
+          minimum: 1
+        column:
+          type: integer
+          minimum: 1
+        source:
+          type: string
+          enum: [php, json, theme-json-schema, js, block-markup]
+
+    ValidationResult:
+      type: object
+      required: [valid, diagnostics]
+      properties:
+        valid:
+          type: boolean
+        diagnostics:
+          type: array
+          items:
+            $ref: '#/components/schemas/Diagnostic'
+
+    ValidationFailed:
+      allOf:
+        - $ref: '#/components/schemas/ApiError'
+        - type: object
+          required: [diagnostics]
+          properties:
+            diagnostics:
+              type: array
+              items:
+                $ref: '#/components/schemas/Diagnostic'
+
+    SaveFileResult:
+      type: object
+      required: [path, sha256, sizeBytes, diagnostics]
+      properties:
+        path:
+          type: string
+        sha256:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+        sizeBytes:
+          type: integer
+          minimum: 0
+        diagnostics:
+          type: array
+          description: Solo advertencias (los errores impiden guardar).
+          items:
+            $ref: '#/components/schemas/Diagnostic'
+
+    SyncResult:
+      type: object
+      required: [templates, parts, globalStyles, warnings]
+      properties:
+        templates:
+          type: array
+          description: Plantillas escritas en templates/.
+          items:
+            type: string
+        parts:
+          type: array
+          items:
+            type: string
+        globalStyles:
+          type: boolean
+          description: Si se actualizó theme.json con los estilos globales.
+        warnings:
+          type: array
+          items:
+            type: string
+
+    CreateExportRequest:
+      type: object
+      required: [type]
+      properties:
+        type:
+          $ref: '#/components/schemas/ExportType'
+        sqlTarget:
+          $ref: '#/components/schemas/SqlTarget'
+
+    DeleteExportRequest:
+      type: object
+      required: [confirm]
+      properties:
+        confirm:
+          type: boolean
+          const: true
+
+    Viewport:
+      type: object
+      required: [id, label, width, height]
+      properties:
+        id:
+          type: string
+          enum: [desktop, tablet, mobile]
+        label:
+          type: string
+          examples: [Escritorio]
+        width:
+          type: integer
+          minimum: 240
+        height:
+          type: integer
+          minimum: 240
+
+    PreviewInfo:
+      type: object
+      required: [siteUrl, runtime, viewports, pages]
+      properties:
+        siteUrl:
+          type: string
+          description: URL relativa del sitio dentro del proxy (p. ej. /api/wordpress/).
+        runtime:
+          $ref: '#/components/schemas/RuntimeStatus'
+        viewports:
+          type: array
+          items:
+            $ref: '#/components/schemas/Viewport'
+        pages:
+          type: array
+          description: Accesos rápidos (inicio, blog, página de ejemplo del blueprint…).
+          items:
+            type: object
+            required: [label, path]
+            properties:
+              label:
+                type: string
+              path:
+                type: string
+
+    BlueprintPage:
+      type: object
+      required: [slug, title]
+      properties:
+        slug:
+          type: string
+          pattern: '^[a-z0-9-]+$'
+          maxLength: 100
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        template:
+          type: string
+          description: Slug de plantilla del tema (p. ej. page).
+        patterns:
+          type: array
+          description: Slugs de patrones a insertar como contenido inicial.
+          items:
+            type: string
+
+    StudioBlueprint:
+      type: object
+      required: [version, plugins, pages, reading]
+      properties:
+        version:
+          type: integer
+          const: 1
+        plugins:
+          type: array
+          description: Slugs de plugins locales de wordpress/plugins a activar.
+          items:
+            type: string
+            pattern: '^[a-z0-9-]+$'
+        pages:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/BlueprintPage'
+        reading:
+          type: object
+          required: [showOnFront, postsPerPage]
+          properties:
+            showOnFront:
+              type: string
+              enum: [posts, page]
+            pageOnFront:
+              type: string
+              description: Slug de una página del blueprint cuando showOnFront = page.
+            pageForPosts:
+              type: string
+            postsPerPage:
+              type: integer
+              minimum: 1
+              maximum: 100
+        permalinkStructure:
+          type: string
+          default: /%postname%/
+        siteTitle:
+          type: string
+          maxLength: 200
+        tagline:
+          type: string
+          maxLength: 300

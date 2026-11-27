@@ -1,0 +1,18 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "panel",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@workspace/theme-studio", "dev"],
+      "port": 5173,
+      "url": "http://localhost:5173"
+    },
+    {
+      "name": "api",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@workspace/api-server", "dev"],
+      "port": 8787
+    }
+  ]
+}

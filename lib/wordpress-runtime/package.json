@@ -1,0 +1,28 @@
+{
+  "name": "@workspace/wordpress-runtime",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "WordPress real en PHP 8.3 WebAssembly + SQLite, con cola serializada y validación estática.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "wp:check": "tsx src/bin/check.ts",
+    "smoke": "tsx src/bin/smoke.ts",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@php-wasm/node": "catalog:",
+    "@php-wasm/universal": "catalog:",
+    "@workspace/api-zod": "workspace:*",
+    "@wp-playground/wordpress": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

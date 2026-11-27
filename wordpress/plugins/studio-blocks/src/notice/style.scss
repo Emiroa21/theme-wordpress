@@ -1,0 +1,21 @@
+// Estilos de studio/notice (sitio y editor). Variables de theme.json con respaldo.
+.studio-notice {
+	--studio-notice-color: var(--wp--preset--color--accent, #6d5dfc);
+
+	border-inline-start: 4px solid var(--studio-notice-color);
+	border-radius: var(--wp--custom--radius--small, 6px);
+	background: color-mix(in srgb, var(--studio-notice-color) 8%, transparent);
+	padding: var(--wp--preset--spacing--40, 1rem) var(--wp--preset--spacing--50, 1.5rem);
+
+	p {
+		margin: 0;
+	}
+
+	&--success {
+		--studio-notice-color: #15803d;
+	}
+
+	&--warning {
+		--studio-notice-color: #b45309;
+	}
+}

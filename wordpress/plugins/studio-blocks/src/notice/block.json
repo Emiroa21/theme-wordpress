@@ -1,0 +1,22 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "studio/notice",
+  "version": "0.2.0",
+  "title": "Aviso",
+  "category": "text",
+  "icon": "info-outline",
+  "description": "Caja de aviso con tono informativo, de éxito o de advertencia. Ejemplo del pipeline compilado (TypeScript + JSX).",
+  "keywords": ["aviso", "nota", "alerta", "destacado"],
+  "textdomain": "studio-blocks",
+  "attributes": {
+    "content": { "type": "string", "source": "html", "selector": "p" },
+    "tone": { "type": "string", "enum": ["info", "success", "warning"], "default": "info" }
+  },
+  "supports": {
+    "html": false,
+    "spacing": { "margin": true, "padding": true }
+  },
+  "editorScript": "file:./index.js",
+  "style": "file:./style-index.css"
+}

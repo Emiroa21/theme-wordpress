@@ -1,0 +1,20 @@
+{
+  "name": "@workspace/api-client-react",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Cliente React (TanStack Query) generado por Orval desde lib/api-spec.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "peerDependencies": {
+    "@tanstack/react-query": "catalog:",
+    "react": "catalog:"
+  },
+  "devDependencies": {
+    "@tanstack/react-query": "catalog:",
+    "@types/react": "catalog:",
+    "react": "catalog:",
+    "typescript": "catalog:"
+  }
+}

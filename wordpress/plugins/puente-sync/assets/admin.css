@@ -1,0 +1,83 @@
+/* Puente Sync: pantalla de administración. Usa los colores del administrador de WordPress. */
+
+.puente .puente-panel {
+	margin-top: 1rem;
+	max-width: 1100px;
+}
+
+.puente .puente-card {
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	border-radius: 4px;
+	padding: 1rem 1.25rem;
+	margin-bottom: 1rem;
+}
+
+.puente .puente-card h2 {
+	margin-top: 0;
+}
+
+.puente .puente-columns {
+	display: grid;
+	gap: 1rem;
+	grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+	align-items: start;
+}
+
+.puente .puente-facts th {
+	width: 260px;
+}
+
+.puente .puente-log {
+	margin: 0;
+}
+
+.puente .puente-log li {
+	border-left: 3px solid #72aee6;
+	padding: 0.25rem 0.75rem;
+	margin: 0 0 0.25rem;
+	background: #fff;
+}
+
+.puente .puente-log time {
+	color: #646970;
+	margin-right: 0.5rem;
+}
+
+.puente .puente-log__warning {
+	border-left-color: #dba617 !important;
+}
+
+.puente .puente-log__error {
+	border-left-color: #d63638 !important;
+}
+
+.puente .puente-type {
+	font-size: 12px;
+	font-weight: 400;
+	color: #646970;
+	background: #f0f0f1;
+	border-radius: 3px;
+	padding: 2px 6px;
+	vertical-align: middle;
+}
+
+.puente .puente-diff pre {
+	white-space: pre-wrap;
+	word-break: break-word;
+	margin: 0;
+	max-height: 280px;
+	overflow: auto;
+}
+
+.puente .puente-actions {
+	display: flex;
+	gap: 0.5rem;
+	margin-top: 0.75rem;
+}
+
+.puente .puente-guide li {
+	list-style: disc;
+	margin-left: 1.5rem;
+	max-width: 70ch;
+}

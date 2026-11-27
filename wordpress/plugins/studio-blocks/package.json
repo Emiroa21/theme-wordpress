@@ -1,0 +1,21 @@
+{
+  "name": "studio-blocks",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Pipeline OPCIONAL de bloques compilados (JSX/TypeScript) para Studio Blocks. Los bloques de blocks/ no lo necesitan.",
+  "license": "GPL-2.0-or-later",
+  "scripts": {
+    "build": "wp-scripts build --webpack-src-dir=src --output-path=build",
+    "start": "wp-scripts start --webpack-src-dir=src --output-path=build",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.0",
+    "@wordpress/block-editor": "~20.0.0",
+    "@wordpress/blocks": "~17.1.0",
+    "@wordpress/components": "^45.0.0",
+    "@wordpress/i18n": "^7.0.0",
+    "@wordpress/scripts": "~37.1.0",
+    "typescript": "~5.9.3"
+  }
+}

@@ -1,0 +1,84 @@
+import { clsx } from 'clsx';
+import { BookOpen, Code2, ExternalLink, LayoutDashboard, MonitorSmartphone, Package, Palette } from 'lucide-react';
+import { type ReactNode, useEffect } from 'react';
+import { Link, useLocation } from 'wouter';
+
+import { loginUrl, useStudio } from '../lib/studio';
+import { ErrorBoundary } from './error-boundary';
+import { RuntimeIndicator } from './runtime-status';
+
+const NAV = [
+  { href: '/', label: 'Resumen', icon: LayoutDashboard },
+  { href: '/files', label: 'Código fuente', icon: Code2 },
+  { href: '/preview', label: 'Vista previa', icon: MonitorSmartphone },
+  { href: '/exports', label: 'Exportaciones', icon: Package },
+  { href: '/settings', label: 'Marca y ajustes', icon: Palette },
+  { href: '/guide', label: 'Guía', icon: BookOpen },
+] as const;
+
+export function Shell({ children }: { children: ReactNode }) {
+  const [location] = useLocation();
+  const { data } = useStudio();
+  const accent = data?.settings.accentColor;
+  const studioName = data?.settings.studioName ?? 'Theme Studio';
+
+  useEffect(() => {
+    if (accent) document.documentElement.style.setProperty('--studio-accent', accent);
+  }, [accent]);
+  useEffect(() => {
+    document.title = studioName;
+  }, [studioName]);
+
+  const isActive = (href: string) => (href === '/' ? location === '/' : location.startsWith(href));
+
+  return (
+    <div className="flex h-full flex-col md:flex-row">
+      <aside className="flex shrink-0 flex-col border-b border-zinc-200 bg-white md:w-60 md:border-r md:border-b-0">
+        <div className="flex items-center gap-3 px-5 py-4">
+          <div className="grid size-8 place-items-center rounded-lg bg-accent text-sm font-bold text-white" aria-hidden>
+            {studioName.slice(0, 1).toUpperCase()}
+          </div>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-zinc-900">{studioName}</p>
+            <RuntimeIndicator status={data?.runtime} />
+          </div>
+        </div>
+        <nav aria-label="Secciones" className="flex gap-1 overflow-x-auto px-3 pb-3 md:flex-col md:overflow-visible">
+          {NAV.map(({ href, label, icon: Icon }) => (
+            <Link
+              key={href}
+              href={href}
+              aria-current={isActive(href) ? 'page' : undefined}
+              className={clsx(
+                'flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition',
+                isActive(href) ? 'bg-accent/10 text-accent' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900',
+              )}
+            >
+              <Icon className="size-4" aria-hidden />
+              {label}
+            </Link>
+          ))}
+        </nav>
+        <div className="mt-auto hidden border-t border-zinc-100 p-4 md:block">
+          <a
+            href={loginUrl()}
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center justify-between rounded-lg px-3 py-2 text-sm text-zinc-600 hover:bg-zinc-100"
+          >
+            Abrir WordPress
+            <ExternalLink className="size-3.5" aria-hidden />
+          </a>
+          <p className="mt-3 px-3 text-[11px] leading-snug text-zinc-400">
+            Entorno privado de desarrollo. Quien abre el estudio es administrador de WordPress.
+          </p>
+        </div>
+      </aside>
+      <main className="min-w-0 flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-6xl px-5 py-6 md:px-8 md:py-8">
+          <ErrorBoundary resetKey={location}>{children}</ErrorBoundary>
+        </div>
+      </main>
+    </div>
+  );
+}

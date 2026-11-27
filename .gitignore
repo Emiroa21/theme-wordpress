@@ -1,0 +1,14 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.local/
+*.partial
+*.tmp
+.env
+.env.*
+!.env.example
+coverage/
+wordpress/plugins/studio-blocks/build/
+.DS_Store
+Thumbs.db
+.claude/settings.local.json

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "studio/latest-posts",
+  "version": "0.2.0",
+  "title": "Últimas entradas",
+  "category": "widgets",
+  "icon": "list-view",
+  "description": "Muestra las últimas entradas publicadas con fecha y extracto opcionales.",
+  "keywords": ["entradas", "blog", "noticias", "recientes"],
+  "textdomain": "studio-blocks",
+  "attributes": {
+    "postsToShow": { "type": "number", "default": 3, "minimum": 1, "maximum": 12 },
+    "showDate": { "type": "boolean", "default": true },
+    "showExcerpt": { "type": "boolean", "default": true }
+  },
+  "supports": {
+    "html": false,
+    "align": ["wide", "full"],
+    "color": { "background": true, "text": true, "link": true },
+    "spacing": { "margin": true, "padding": true },
+    "typography": { "fontSize": true }
+  },
+  "editorScript": "file:./editor.js",
+  "style": "file:./style.css",
+  "render": "file:./render.php"
+}

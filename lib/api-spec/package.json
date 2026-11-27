@@ -1,0 +1,17 @@
+{
+  "name": "@workspace/api-spec",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Contrato OpenAPI del estudio y configuración de Orval.",
+  "files": ["openapi.yaml"],
+  "scripts": {
+    "codegen": "orval --config ./orval.config.ts && prettier --write \"../api-client-react/src/generated/**/*.ts\" \"../api-zod/src/generated/**/*.ts\"",
+    "lint": "redocly lint openapi.yaml"
+  },
+  "devDependencies": {
+    "@redocly/cli": "catalog:",
+    "orval": "catalog:",
+    "prettier": "catalog:"
+  }
+}
