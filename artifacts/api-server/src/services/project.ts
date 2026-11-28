@@ -4,7 +4,6 @@ import type { StudioPaths } from '@workspace/wordpress-runtime';
 
 import type { SourceRoot } from './types.js';
 
-export const THEME_SLUG = 'studio-theme';
 export const PLUGIN_SLUG = 'studio-blocks';
 export const PUENTE_SLUG = 'puente-sync';
 
@@ -12,12 +11,10 @@ export const PUENTE_SLUG = 'puente-sync';
 export const IGNORED_NAMES = new Set(['node_modules', '.git', 'build', 'vendor', 'dist']);
 
 export function sourceRootDir(paths: StudioPaths, root: SourceRoot): string {
-  return root === 'theme'
-    ? path.join(paths.themesDir, THEME_SLUG)
-    : path.join(paths.pluginsDir, PLUGIN_SLUG);
+  return root === 'theme' ? paths.siteThemeDir : path.join(paths.pluginsDir, PLUGIN_SLUG);
 }
 
-export const themeDir = (paths: StudioPaths): string => path.join(paths.themesDir, THEME_SLUG);
+export const themeDir = (paths: StudioPaths): string => paths.siteThemeDir;
 export const pluginDir = (paths: StudioPaths): string => path.join(paths.pluginsDir, PLUGIN_SLUG);
 export const puenteDir = (paths: StudioPaths): string => path.join(paths.pluginsDir, PUENTE_SLUG);
 

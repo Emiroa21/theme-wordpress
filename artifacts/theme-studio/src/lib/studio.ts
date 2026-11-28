@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { getGetStudioQueryKey, useGetStudio } from '@workspace/api-client-react';
+import { getGetStudioQueryKey, getListSitesQueryKey, useGetStudio } from '@workspace/api-client-react';
 
 /**
  * Estado general del estudio. Mientras WordPress arranca se refresca cada 2 s;
@@ -17,6 +17,15 @@ export function useStudio() {
 export function useInvalidateStudio() {
   const client = useQueryClient();
   return () => client.invalidateQueries({ queryKey: getGetStudioQueryKey() });
+}
+
+/** Tras crear, editar, borrar o activar un sitio. */
+export function useInvalidateSites() {
+  const client = useQueryClient();
+  return async () => {
+    await client.invalidateQueries({ queryKey: getListSitesQueryKey() });
+    await client.invalidateQueries({ queryKey: getGetStudioQueryKey() });
+  };
 }
 
 /** Rutas que se abren por navegación (no por fetch): acceso rápido y descargas. */

@@ -19,31 +19,25 @@ import {
   parseBlueprint,
   type PhpLinter,
   type SerialQueue,
-  type StudioPaths,
   writeFileAtomic,
 } from '@workspace/wordpress-runtime';
 
 import { HttpError } from '../errors.js';
-import type { ExportManager } from '../services/exports.js';
 import { pluginInfo, themeInfo } from '../services/packages-info.js';
 import { readSettings, saveSettings } from '../services/settings.js';
+import type { SiteManager } from '../services/sites.js';
 import {
   listSourceTrees,
   readSourceFile,
   saveSourceFile,
   validateSourceFile,
 } from '../services/source-files.js';
-import type { StateStore } from '../services/state-store.js';
-import type { StorageGuard } from '../services/storage.js';
 import { syncTheme } from '../services/theme-sync.js';
-import type { PreviewInfo, StudioRuntime, StudioState } from '../services/types.js';
+import type { PreviewInfo, StudioState } from '../services/types.js';
 
 export interface StudioRouterDeps {
-  paths: StudioPaths;
-  runtime: StudioRuntime;
-  store: StateStore;
-  storage: StorageGuard;
-  exports: ExportManager;
+  /** Todas las rutas actúan sobre el sitio activo. */
+  sites: SiteManager;
   linter: PhpLinter;
   /** Sección exclusiva para todas las operaciones de escritura del estudio. */
   writes: SerialQueue;
@@ -58,12 +52,15 @@ const VIEWPORTS: PreviewInfo['viewports'] = [
 const CONTENT_TYPES = { zip: 'application/zip', sql: 'application/sql' } as const;
 
 export function studioRouter(deps: StudioRouterDeps): Router {
-  const { paths, runtime, store, storage, exports, linter, writes } = deps;
+  const { sites, linter, writes } = deps;
   const router = Router();
+  const current = () => sites.current();
 
   router.get('/', (_req, res) => {
+    const { paths, runtime, store, storage, exports } = current();
     const state = store.get();
     const body: StudioState = {
+      activeSite: sites.get(paths.siteSlug),
       settings: readSettings(paths),
       runtime: runtime.getStatus(),
       theme: themeInfo(paths),
@@ -78,6 +75,7 @@ export function studioRouter(deps: StudioRouterDeps): Router {
 
   router.get('/login', async (req, res) => {
     const { redirect } = StudioLoginQueryParams.parse(req.query);
+    const { runtime } = current();
     const result = await runtime.runScript('login');
     const cookies = result.cookies as { name: string; value: string; path: string }[];
     const expires = new Date(Number(result.expires) * 1000);
@@ -96,49 +94,65 @@ export function studioRouter(deps: StudioRouterDeps): Router {
 
   router.get('/files', (req, res) => {
     const { root } = ListFilesQueryParams.parse(req.query);
-    res.json(listSourceTrees(paths, root));
+    res.json(listSourceTrees(current().paths, root));
   });
 
   router.get('/file', (req, res) => {
     const { root, path } = GetFileQueryParams.parse(req.query);
-    res.json(readSourceFile(paths, root, path));
+    res.json(readSourceFile(current().paths, root, path));
   });
 
   router.post('/file/validate', async (req, res) => {
     const body = ValidateFileBody.parse(req.body);
-    res.json(await validateSourceFile(paths, linter, body.root, body.path, body.content));
+    res.json(await validateSourceFile(current().paths, linter, body.root, body.path, body.content));
   });
 
   router.put('/file', async (req, res) => {
     const body = SaveFileBody.parse(req.body);
-    const result = await writes.run('save file', () => saveSourceFile(paths, linter, body));
-    store.addActivity('file', `Archivo guardado (${body.root}/${body.path})`);
+    const result = await writes.run('save file', async () => {
+      const { paths, store } = current();
+      if (body.site && body.site !== paths.siteSlug) {
+        throw new HttpError(409, 'SITE_CHANGED', 'El sitio activo cambió desde que abriste el archivo; no se guardó.');
+      }
+      const saved = await saveSourceFile(paths, linter, body);
+      store.addActivity('file', `Archivo guardado (${body.root}/${body.path})`);
+      return saved;
+    });
     res.json(result);
   });
 
   router.put('/settings', async (req, res) => {
     const body = UpdateSettingsBody.parse(req.body);
-    const saved = await writes.run('settings', async () => saveSettings(paths, body));
-    store.addActivity('settings', 'Marca actualizada');
+    const saved = await writes.run('settings', async () => {
+      const { paths, store } = current();
+      const result = saveSettings(paths, body);
+      store.addActivity('settings', 'Marca actualizada');
+      return result;
+    });
     res.json(saved);
   });
 
   router.post('/sync', async (_req, res) => {
-    const result = await writes.run('sync', () => syncTheme(runtime, paths));
-    store.addActivity('sync', 'Tema sincronizado');
+    const result = await writes.run('sync', async () => {
+      const { paths, runtime, store } = current();
+      const synced = await syncTheme(runtime, paths);
+      store.addActivity('sync', 'Tema sincronizado');
+      return synced;
+    });
     res.json(result);
   });
 
   router.post('/export', async (req, res) => {
     const body = CreateExportBody.parse(req.body);
     const record = await writes.run(`export ${body.type}`, () =>
-      exports.create(body.type, body.sqlTarget ?? 'mysql84'),
+      current().exports.create(body.type, body.sqlTarget ?? 'mysql84'),
     );
     res.status(201).json(record);
   });
 
   router.get('/download/:id', (req, res) => {
     const { id } = DownloadExportParams.parse(req.params);
+    const { exports } = current();
     const { record, file } = exports.find(id);
     const release = exports.pin(id);
     res.on('close', release);
@@ -157,7 +171,7 @@ export function studioRouter(deps: StudioRouterDeps): Router {
     if ((req.body as { confirm?: unknown } | undefined)?.confirm !== true) {
       throw new HttpError(400, 'CONFIRMATION_REQUIRED', 'Confirma el borrado enviando { "confirm": true }.');
     }
-    await writes.run('delete export', async () => exports.delete(id));
+    await writes.run('delete export', async () => current().exports.delete(id));
     res.status(204).end();
   });
 
@@ -166,30 +180,34 @@ export function studioRouter(deps: StudioRouterDeps): Router {
     if (limits.perFileBytes > limits.totalBytes) {
       throw new HttpError(400, 'BAD_REQUEST', 'El límite por archivo no puede superar el límite total.');
     }
-    await writes.run('limits', async () => {
+    const info = await writes.run('limits', async () => {
+      const { store, storage } = current();
       store.update((draft) => {
         draft.limits = limits;
       });
+      store.addActivity('export', 'Límites de espacio actualizados');
+      return storage.info();
     });
-    store.addActivity('export', 'Límites de espacio actualizados');
-    res.json(storage.info());
+    res.json(info);
   });
 
   router.put('/export-retention', async (req, res) => {
     const retention = UpdateExportRetentionBody.parse(req.body);
     await writes.run('retention', async () => {
+      const { store } = current();
       store.update((draft) => {
         draft.retention = { days: retention.days ?? null };
       });
+      store.addActivity(
+        'export',
+        retention.days === null ? 'Retención desactivada' : `Retención: ${retention.days} días`,
+      );
     });
-    store.addActivity(
-      'export',
-      retention.days === null ? 'Retención desactivada' : `Retención: ${retention.days} días`,
-    );
     res.json({ days: retention.days ?? null });
   });
 
   router.get('/preview', (_req, res) => {
+    const { paths, runtime } = current();
     let blueprintPages: PreviewInfo['pages'] = [];
     try {
       const blueprint = loadBlueprint(paths.blueprintFile);
@@ -209,15 +227,16 @@ export function studioRouter(deps: StudioRouterDeps): Router {
   });
 
   router.get('/blueprint', (_req, res) => {
-    res.json(loadBlueprint(paths.blueprintFile));
+    res.json(loadBlueprint(current().paths.blueprintFile));
   });
 
   router.put('/blueprint', async (req, res) => {
     const blueprint = parseBlueprint(UpdateBlueprintBody.parse(req.body));
     await writes.run('blueprint', async () => {
+      const { paths, store } = current();
       writeFileAtomic(paths.blueprintFile, `${JSON.stringify(blueprint, null, 2)}\n`);
+      store.addActivity('blueprint', 'Blueprint actualizado (se aplica en la próxima instalación limpia)');
     });
-    store.addActivity('blueprint', 'Blueprint actualizado (se aplica en la próxima instalación limpia)');
     res.json(blueprint);
   });
 

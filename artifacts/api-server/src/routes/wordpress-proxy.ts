@@ -37,8 +37,9 @@ async function readRawBody(req: IncomingMessage, limit: number): Promise<Uint8Ar
  * para no alterar cookies, subidas binarias ni JSON de la REST API. Cada petición
  * pasa por la cola serializada del runtime.
  */
-export function wordpressProxy(runtime: StudioRuntime): RequestHandler {
+export function wordpressProxy(activeRuntime: () => StudioRuntime): RequestHandler {
   return async (req, res) => {
+    const runtime = activeRuntime();
     if (!runtime.isReady()) {
       const status = runtime.getStatus();
       throw new RuntimeNotReadyError(status.state, status.error);

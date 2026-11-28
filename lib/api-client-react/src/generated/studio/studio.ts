@@ -29,7 +29,9 @@ import type {
   BadRequestResponse,
   ConflictResponse,
   CreateExportRequest,
+  CreateSiteRequest,
   DeleteExportRequest,
+  DeleteSiteRequest,
   ExportLimits,
   ExportRecord,
   ExportRetention,
@@ -45,6 +47,8 @@ import type {
   RuntimeStartingResponse,
   SaveFileRequest,
   SaveFileResult,
+  Site,
+  SiteList,
   StorageInfo,
   StudioBlueprint,
   StudioLoginParams,
@@ -52,6 +56,7 @@ import type {
   StudioState,
   SyncResult,
   TooLargeResponse,
+  UpdateSiteRequest,
   ValidateFileRequest,
   ValidationFailed,
   ValidationResult,
@@ -610,7 +615,7 @@ export const getUpdateSettingsUrl = () => {
 };
 
 /**
- * Escribe style.css, theme.json y studio.config.json en una transacción por lotes.
+ * Escribe style.css, theme.json y site.json del sitio activo en una transacción por lotes.
  * @summary Guardar la marca
  */
 export const updateSettings = async (
@@ -671,7 +676,7 @@ export type UpdateSettingsMutationError = ErrorType<
 export type UpdateSettingsMutationVariables = { data: BodyType<StudioSettings> };
 
 /**
- * Escribe style.css, theme.json y studio.config.json en una transacción por lotes.
+ * Escribe style.css, theme.json y site.json del sitio activo en una transacción por lotes.
  * @summary Guardar la marca
  */
 export const useUpdateSettings = <
@@ -1390,4 +1395,472 @@ export const useUpdateBlueprint = <
   TContext
 > => {
   return useMutation(getUpdateBlueprintMutationOptions(options));
+};
+export const getListSitesUrl = () => {
+  return `/studio/sites`;
+};
+
+/**
+ * @summary Listar los sitios
+ */
+export const listSites = async (options?: Parameters<typeof customFetch>[1]): Promise<SiteList> => {
+  return customFetch<SiteList>(getListSitesUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getListSitesQueryKey = () => {
+  return [`/studio/sites`] as const;
+};
+
+export const getListSitesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listSites>>,
+  TError = ErrorType<ForbiddenResponse>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof listSites>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListSitesQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listSites>>> = ({ signal }) =>
+    listSites({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listSites>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListSitesQueryResult = NonNullable<Awaited<ReturnType<typeof listSites>>>;
+export type ListSitesQueryError = ErrorType<ForbiddenResponse>;
+
+/** @summary Listar los sitios */
+export function useListSites<
+  TData = Awaited<ReturnType<typeof listSites>>,
+  TError = ErrorType<ForbiddenResponse>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof listSites>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListSitesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getCreateSiteUrl = () => {
+  return `/studio/sites`;
+};
+
+/**
+ * @summary Crear un sitio a partir de la plantilla
+ */
+export const createSite = async (
+  createSiteRequest: CreateSiteRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<Site> => {
+  return customFetch<Site>(getCreateSiteUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createSiteRequest),
+  });
+};
+
+export const getCreateSiteMutationKey = () => ['createSite'] as const;
+
+export const getCreateSiteMutationOptions = <
+  TError = ErrorType<BadRequestResponse | ForbiddenResponse | ConflictResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createSite>>,
+    TError,
+    CreateSiteMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createSite>>,
+  TError,
+  CreateSiteMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCreateSiteMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createSite>>,
+    CreateSiteMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createSite(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateSiteMutationResult = NonNullable<Awaited<ReturnType<typeof createSite>>>;
+export type CreateSiteMutationBody = BodyType<CreateSiteRequest>;
+export type CreateSiteMutationError = ErrorType<
+  BadRequestResponse | ForbiddenResponse | ConflictResponse
+>;
+export type CreateSiteMutationVariables = { data: BodyType<CreateSiteRequest> };
+
+/** @summary Crear un sitio a partir de la plantilla */
+export const useCreateSite = <
+  TError = ErrorType<BadRequestResponse | ForbiddenResponse | ConflictResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createSite>>,
+    TError,
+    CreateSiteMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createSite>>,
+  TError,
+  CreateSiteMutationVariables,
+  TContext
+> => {
+  return useMutation(getCreateSiteMutationOptions(options));
+};
+export const getGetSiteUrl = (slug: string) => {
+  return `/studio/sites/${slug}`;
+};
+
+/**
+ * @summary Leer un sitio
+ */
+export const getSite = async (
+  slug: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<Site> => {
+  return customFetch<Site>(getGetSiteUrl(slug), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getGetSiteQueryKey = (slug: string) => {
+  return [`/studio/sites/${slug}`] as const;
+};
+
+export const getGetSiteQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSite>>,
+  TError = ErrorType<ForbiddenResponse | NotFoundResponse>,
+>(
+  slug: string,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getSite>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetSiteQueryKey(slug);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getSite>>> = ({ signal }) =>
+    getSite(slug, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: slug !== null && slug !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getSite>>, TError, TData> & { queryKey: QueryKey };
+};
+
+export type GetSiteQueryResult = NonNullable<Awaited<ReturnType<typeof getSite>>>;
+export type GetSiteQueryError = ErrorType<ForbiddenResponse | NotFoundResponse>;
+
+/** @summary Leer un sitio */
+export function useGetSite<
+  TData = Awaited<ReturnType<typeof getSite>>,
+  TError = ErrorType<ForbiddenResponse | NotFoundResponse>,
+>(
+  slug: string,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getSite>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetSiteQueryOptions(slug, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getUpdateSiteUrl = (slug: string) => {
+  return `/studio/sites/${slug}`;
+};
+
+/**
+ * @summary Cambiar nombre o descripción
+ */
+export const updateSite = async (
+  slug: string,
+  updateSiteRequest: UpdateSiteRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<Site> => {
+  return customFetch<Site>(getUpdateSiteUrl(slug), {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateSiteRequest),
+  });
+};
+
+export const getUpdateSiteMutationKey = () => ['updateSite'] as const;
+
+export const getUpdateSiteMutationOptions = <
+  TError = ErrorType<BadRequestResponse | ForbiddenResponse | NotFoundResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateSite>>,
+    TError,
+    UpdateSiteMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateSite>>,
+  TError,
+  UpdateSiteMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUpdateSiteMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateSite>>,
+    UpdateSiteMutationVariables
+  > = (props) => {
+    const { slug, data } = props ?? {};
+
+    return updateSite(slug, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateSiteMutationResult = NonNullable<Awaited<ReturnType<typeof updateSite>>>;
+export type UpdateSiteMutationBody = BodyType<UpdateSiteRequest>;
+export type UpdateSiteMutationError = ErrorType<
+  BadRequestResponse | ForbiddenResponse | NotFoundResponse
+>;
+export type UpdateSiteMutationVariables = { slug: string; data: BodyType<UpdateSiteRequest> };
+
+/** @summary Cambiar nombre o descripción */
+export const useUpdateSite = <
+  TError = ErrorType<BadRequestResponse | ForbiddenResponse | NotFoundResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateSite>>,
+    TError,
+    UpdateSiteMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateSite>>,
+  TError,
+  UpdateSiteMutationVariables,
+  TContext
+> => {
+  return useMutation(getUpdateSiteMutationOptions(options));
+};
+export const getDeleteSiteUrl = (slug: string) => {
+  return `/studio/sites/${slug}`;
+};
+
+/**
+ * Borra la instalación local (base, medios y exportaciones). Con deleteSources también borra sites/<slug>. El sitio activo no se puede borrar (409).
+ * @summary Borrar los datos de un sitio
+ */
+export const deleteSite = async (
+  slug: string,
+  deleteSiteRequest: DeleteSiteRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<void> => {
+  return customFetch<void>(getDeleteSiteUrl(slug), {
+    ...options,
+    method: 'DELETE',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(deleteSiteRequest),
+  });
+};
+
+export const getDeleteSiteMutationKey = () => ['deleteSite'] as const;
+
+export const getDeleteSiteMutationOptions = <
+  TError = ErrorType<BadRequestResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteSite>>,
+    TError,
+    DeleteSiteMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteSite>>,
+  TError,
+  DeleteSiteMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDeleteSiteMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteSite>>,
+    DeleteSiteMutationVariables
+  > = (props) => {
+    const { slug, data } = props ?? {};
+
+    return deleteSite(slug, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteSiteMutationResult = NonNullable<Awaited<ReturnType<typeof deleteSite>>>;
+export type DeleteSiteMutationBody = BodyType<DeleteSiteRequest>;
+export type DeleteSiteMutationError = ErrorType<
+  BadRequestResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse
+>;
+export type DeleteSiteMutationVariables = { slug: string; data: BodyType<DeleteSiteRequest> };
+
+/**
+ * Borra la instalación local (base, medios y exportaciones). Con deleteSources también borra sites/<slug>. El sitio activo no se puede borrar (409).
+ * @summary Borrar los datos de un sitio
+ */
+export const useDeleteSite = <
+  TError = ErrorType<BadRequestResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteSite>>,
+    TError,
+    DeleteSiteMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteSite>>,
+  TError,
+  DeleteSiteMutationVariables,
+  TContext
+> => {
+  return useMutation(getDeleteSiteMutationOptions(options));
+};
+export const getActivateSiteUrl = (slug: string) => {
+  return `/studio/sites/${slug}/activate`;
+};
+
+/**
+ * Solo hay un WordPress en marcha. Detiene el actual y arranca el elegido sin bloquear.
+ * @summary Activar un sitio
+ */
+export const activateSite = async (
+  slug: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<Site> => {
+  return customFetch<Site>(getActivateSiteUrl(slug), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export const getActivateSiteMutationKey = () => ['activateSite'] as const;
+
+export const getActivateSiteMutationOptions = <
+  TError = ErrorType<ForbiddenResponse | NotFoundResponse | ConflictResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof activateSite>>,
+    TError,
+    ActivateSiteMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof activateSite>>,
+  TError,
+  ActivateSiteMutationVariables,
+  TContext
+> => {
+  const mutationKey = getActivateSiteMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof activateSite>>,
+    ActivateSiteMutationVariables
+  > = (props) => {
+    const { slug } = props ?? {};
+
+    return activateSite(slug, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ActivateSiteMutationResult = NonNullable<Awaited<ReturnType<typeof activateSite>>>;
+
+export type ActivateSiteMutationError = ErrorType<
+  ForbiddenResponse | NotFoundResponse | ConflictResponse
+>;
+export type ActivateSiteMutationVariables = { slug: string };
+
+/**
+ * Solo hay un WordPress en marcha. Detiene el actual y arranca el elegido sin bloquear.
+ * @summary Activar un sitio
+ */
+export const useActivateSite = <
+  TError = ErrorType<ForbiddenResponse | NotFoundResponse | ConflictResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof activateSite>>,
+    TError,
+    ActivateSiteMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof activateSite>>,
+  TError,
+  ActivateSiteMutationVariables,
+  TContext
+> => {
+  return useMutation(getActivateSiteMutationOptions(options));
 };

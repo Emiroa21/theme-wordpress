@@ -25,4 +25,5 @@ export const ActivityEntryKind = {
   file: 'file',
   blueprint: 'blueprint',
   runtime: 'runtime',
+  site: 'site',
 } as const;

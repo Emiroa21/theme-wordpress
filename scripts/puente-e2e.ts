@@ -324,7 +324,7 @@ async function main(): Promise<void> {
       body: JSON.stringify({ type: 'puente' }),
     });
     const zipRecord = (await zip.json()) as { id?: string; fileName?: string };
-    const zipFile = path.join(a.root, '.local', 'studio', 'exports', `${zipRecord.id}.zip`);
+    const zipFile = path.join(a.root, '.local', 'sites', 'principal', 'studio', 'exports', `${zipRecord.id}.zip`);
     const zipBytes = fs.existsSync(zipFile) ? fs.readFileSync(zipFile) : Buffer.alloc(0);
     check(zip.status === 201 && zipBytes.includes(Buffer.from('puente-sync/puente-sync.php')) && !zipBytes.includes(Buffer.from('puente-sync/tests/')), 'el estudio exporta el ZIP de Puente Sync sin las pruebas', zipRecord);
     step('Migración por paquetes');

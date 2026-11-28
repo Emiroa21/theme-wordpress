@@ -3,10 +3,14 @@
  * y se detiene. Uso: pnpm --filter @workspace/wordpress-runtime smoke
  * No usar mientras la API esté en marcha (el bloqueo de sitio lo impedirá).
  */
+import { findProjectRoot } from '../paths.js';
 import { RuntimeNotReadyError, WordPressRuntime } from '../runtime.js';
+import { ensureSites } from '../sites.js';
 
 const siteUrl = process.env.STUDIO_SITE_URL ?? 'http://localhost:8080/api/wordpress';
-const runtime = new WordPressRuntime({ siteUrl });
+const site = process.argv.find((arg) => arg.startsWith('--site='))?.slice('--site='.length);
+ensureSites(findProjectRoot());
+const runtime = new WordPressRuntime({ siteUrl, ...(site ? { site } : {}) });
 
 const fail = (message: string): never => {
   console.error(`✖ ${message}`);
@@ -33,7 +37,7 @@ console.log(
 
 const info = await runtime.runScript('info');
 console.log(`✔ Tema activo: ${String(info.theme)} (bloques: ${String(info.blockTheme)}); plugins: ${JSON.stringify(info.plugins)}`);
-if (info.theme !== 'studio-theme') fail('studio-theme no está activo.');
+if (info.theme !== runtime.paths.themeSlug) fail(`${runtime.paths.themeSlug} no está activo.`);
 
 // Peticiones concurrentes: la cola las serializa.
 const [home, admin, login] = await Promise.all([

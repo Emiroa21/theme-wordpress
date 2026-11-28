@@ -1,23 +1,22 @@
 import express, { type Express } from 'express';
 import type { Logger } from 'pino';
 import { pinoHttp } from 'pino-http';
-import { BlueprintError, PhpLinter, SerialQueue, type StudioPaths } from '@workspace/wordpress-runtime';
+import { BlueprintError, PhpLinter, SerialQueue } from '@workspace/wordpress-runtime';
 
 import type { ServerConfig } from './config.js';
 import { errorHandler, HttpError } from './errors.js';
 import { developmentOnly, hostGuard, sameOrigin } from './middleware/guards.js';
+import { sitesRouter } from './routes/sites.js';
 import { studioRouter } from './routes/studio.js';
 import { wordpressProxy } from './routes/wordpress-proxy.js';
-import { ExportManager } from './services/exports.js';
-import { StateStore } from './services/state-store.js';
-import { type DiskFree, StorageGuard } from './services/storage.js';
-import { syncTheme } from './services/theme-sync.js';
-import type { StudioRuntime } from './services/types.js';
+import { SiteManager } from './services/sites.js';
+import type { DiskFree } from './services/storage.js';
+import type { ManagedRuntime } from './services/types.js';
 
 export interface AppDeps {
   config: ServerConfig;
-  runtime: StudioRuntime;
-  paths: StudioPaths;
+  /** Crea el WordPress de un sitio (sin arrancarlo). */
+  runtimeFactory: (slug: string) => ManagedRuntime;
   logger: Logger;
   linter?: PhpLinter;
   /** Inyectable en pruebas. */
@@ -26,25 +25,20 @@ export interface AppDeps {
 
 export interface StudioApp {
   app: Express;
-  exports: ExportManager;
-  store: StateStore;
+  sites: SiteManager;
   linter: PhpLinter;
 }
 
 export function createApp(deps: AppDeps): StudioApp {
-  const { config, runtime, paths, logger } = deps;
-  const store = new StateStore(paths.studioDir);
-  const storage = new StorageGuard(paths, store, deps.diskFree);
-  const writes = new SerialQueue();
-  const exports = new ExportManager({
-    paths,
-    store,
-    storage,
-    runtime,
-    syncTheme: () => syncTheme(runtime, paths),
+  const { config, logger } = deps;
+  const sites = new SiteManager({
+    projectRoot: config.projectRoot,
+    runtimeFactory: deps.runtimeFactory,
+    ...(deps.diskFree ? { diskFree: deps.diskFree } : {}),
+    onError: (error) => logger.error({ err: error }, 'No se pudo detener el sitio anterior'),
   });
-  exports.init();
-  const linter = deps.linter ?? new PhpLinter(paths.projectRoot);
+  const writes = new SerialQueue();
+  const linter = deps.linter ?? new PhpLinter(config.projectRoot);
 
   const app = express();
   app.disable('x-powered-by');
@@ -56,7 +50,7 @@ export function createApp(deps: AppDeps): StudioApp {
   });
 
   // Proxy crudo: antes de cualquier analizador de cuerpo.
-  app.use('/api/wordpress', wordpressProxy(runtime));
+  app.use('/api/wordpress', wordpressProxy(() => sites.current().runtime));
 
   app.use(
     '/api/studio',
@@ -64,8 +58,10 @@ export function createApp(deps: AppDeps): StudioApp {
     developmentOnly(config),
     sameOrigin(config),
     express.json({ limit: '2mb' }),
-    studioRouter({ paths, runtime, store, storage, exports, linter, writes }),
   );
+  // Las comprobaciones anteriores ya cubren todo lo que cuelga de /api/studio.
+  app.use('/api/studio/sites', sitesRouter({ sites, writes }));
+  app.use('/api/studio', studioRouter({ sites, linter, writes }));
 
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'NOT_FOUND', 'Ruta no encontrada.')));
 
@@ -79,5 +75,5 @@ export function createApp(deps: AppDeps): StudioApp {
   }) as express.ErrorRequestHandler);
   app.use(errorHandler(logger));
 
-  return { app, exports, store, linter };
+  return { app, sites, linter };
 }

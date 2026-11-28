@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 
-/* El color de acento viene de la marca (studio.config.json) y se aplica en tiempo real. */
+/* El color de acento viene de la marca (site.json del sitio) y se aplica en tiempo real. */
 :root {
   --studio-accent: #6d5dfc;
   color-scheme: light;

@@ -4,7 +4,6 @@ import type { StudioPaths } from '@workspace/wordpress-runtime';
 
 import {
   PLUGIN_SLUG,
-  THEME_SLUG,
   pluginDir,
   readHeaderField,
   readTextIfExists,
@@ -26,8 +25,8 @@ export function themeInfo(paths: StudioPaths): StudioState['theme'] {
   const dir = themeDir(paths);
   const style = readTextIfExists(path.join(dir, 'style.css'));
   return {
-    slug: THEME_SLUG,
-    name: readHeaderField(style, 'Theme Name') ?? THEME_SLUG,
+    slug: paths.themeSlug,
+    name: readHeaderField(style, 'Theme Name') ?? paths.themeSlug,
     version: readHeaderField(style, 'Version') ?? '0.0.0',
     fileCount: walkFiles(dir).length,
     templates: basenames(path.join(dir, 'templates'), '.html'),

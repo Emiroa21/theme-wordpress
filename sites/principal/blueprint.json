@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "plugins": [
+    "studio-blocks"
+  ],
+  "pages": [],
+  "reading": {
+    "showOnFront": "posts",
+    "postsPerPage": 10
+  },
+  "permalinkStructure": "/%postname%/"
+}

@@ -28,11 +28,12 @@ function walk(dir: string, out: string[]): void {
   }
 }
 
-/** Archivos a validar: todo wordpress/ y los PHP propios del runtime. */
-export function collectProjectFiles(projectRoot: string): string[] {
-  const paths = resolveStudioPaths(projectRoot);
+/** Archivos a validar: wordpress/, los sitios (todos o uno) y los PHP propios del runtime. */
+export function collectProjectFiles(projectRoot: string, site?: string): string[] {
+  const paths = resolveStudioPaths(projectRoot, site);
   const files: string[] = [];
   walk(paths.wordpressDir, files);
+  walk(site ? paths.siteSourceDir : paths.sitesDir, files);
   walk(path.join(projectRoot, 'lib', 'wordpress-runtime', 'php'), files);
   return files
     .map((file) => path.relative(projectRoot, file).split(path.sep).join('/'))
@@ -44,8 +45,11 @@ export function collectProjectFiles(projectRoot: string): string[] {
  * wp:check — valida PHP (token_get_all con TOKEN_PARSE sobre PHP.wasm), JSON,
  * theme.json, block.json, marcado de bloques y JS sin abrir la base de datos.
  */
-export async function checkProject(projectRoot = resolveStudioPaths().projectRoot): Promise<CheckReport> {
-  const files = collectProjectFiles(projectRoot);
+export async function checkProject(
+  projectRoot = resolveStudioPaths().projectRoot,
+  site?: string,
+): Promise<CheckReport> {
+  const files = collectProjectFiles(projectRoot, site);
   const diagnostics: FileDiagnostic[] = [];
   const counts = { php: 0, json: 0, js: 0, html: 0 };
   const phpFiles: string[] = [];

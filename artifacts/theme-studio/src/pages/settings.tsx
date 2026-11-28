@@ -26,7 +26,7 @@ function BrandForm({ initial }: { initial: StudioSettings }) {
   const update = useUpdateSettings({
     mutation: {
       onSuccess: () => {
-        toast.success('Marca actualizada', 'style.css, theme.json y studio.config.json se escribieron juntos.');
+        toast.success('Marca actualizada', 'style.css, theme.json y site.json se escribieron juntos.');
         void invalidate();
       },
       onError: (error) => {
@@ -180,7 +180,7 @@ function BlueprintForm({ initial }: { initial: StudioBlueprint }) {
                 <Input aria-label="Título" placeholder="Título" value={page.title} onChange={(e) => setPage(index, { title: e.target.value })} />
                 <Input
                   aria-label="Patrones"
-                  placeholder="studio-theme/hero, studio-theme/faq"
+                  placeholder="tema/hero, tema/faq"
                   value={(page.patterns ?? []).join(', ')}
                   onChange={(e) => setPage(index, { patterns: splitList(e.target.value) })}
                   className="font-mono"

@@ -19,11 +19,13 @@ import type { ExportRecord } from './exportRecord';
 import type { ExportRetention } from './exportRetention';
 import type { PluginInfo } from './pluginInfo';
 import type { RuntimeStatus } from './runtimeStatus';
+import type { Site } from './site';
 import type { StorageInfo } from './storageInfo';
 import type { StudioSettings } from './studioSettings';
 import type { ThemeInfo } from './themeInfo';
 
 export interface StudioState {
+  activeSite: Site;
   settings: StudioSettings;
   runtime: RuntimeStatus;
   theme: ThemeInfo;

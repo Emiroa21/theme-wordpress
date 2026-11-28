@@ -23,7 +23,7 @@ export function GuidePage() {
         <Section title="Cómo funciona el taller">
           <p>
             El estudio ejecuta un <strong>WordPress real</strong> (PHP 8.3 en WebAssembly con SQLite) dentro del proyecto. El
-            tema <code>studio-theme</code> y el plugin <code>studio-blocks</code> se montan en vivo: editar un archivo se ve al
+            tema del sitio activo (<code>sites/&lt;sitio&gt;/theme</code>) y el plugin compartido <code>studio-blocks</code> se montan en vivo: editar un archivo se ve al
             instante en WordPress.
           </p>
           <p>

@@ -11,6 +11,8 @@ pnpm dev          # API (8787) + panel (5173)
 
 Abre **http://localhost:5173**. La primera vez descarga WordPress (necesita red) e instala un sitio limpio.
 
+En **Sitios** se crean y activan varios sitios; cada uno guarda sus fuentes en `sites/<slug>` (ver [docs/multisite.md](docs/multisite.md)).
+
 ```bash
 pnpm run typecheck
 pnpm test

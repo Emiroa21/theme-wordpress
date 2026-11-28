@@ -6,8 +6,8 @@
  *
  * En una instalación nueva:
  *  1. Borra solo el contenido de ejemplo de WordPress que no se haya editado.
- *  2. Activa el tema studio-theme si existe.
- *  3. Aplica el blueprint (wordpress/studio.blueprint.json, ya validado en Node):
+ *  2. Activa el tema propio del sitio si existe.
+ *  3. Aplica el blueprint (sites/<sitio>/blueprint.json, ya validado en Node):
  *     plugins locales, páginas iniciales con patrones, ajustes de lectura,
  *     enlaces permanentes, título y descripción.
  *
@@ -66,13 +66,14 @@ if ( in_array( 'privacy-policy', $studio_report['removedDefaults'], true ) ) {
 	update_option( 'wp_page_for_privacy_policy', 0 );
 }
 
-// 2. Tema del estudio.
-$studio_theme = wp_get_theme( 'studio-theme' );
+// 2. Tema propio del sitio (Node pasa su carpeta).
+$studio_theme_slug = sanitize_key( (string) ( $studio_args['theme'] ?? 'studio-theme' ) );
+$studio_theme      = wp_get_theme( $studio_theme_slug );
 if ( $studio_theme->exists() && ! $studio_theme->errors() ) {
-	switch_theme( 'studio-theme' );
-	$studio_report['theme'] = 'studio-theme';
+	switch_theme( $studio_theme_slug );
+	$studio_report['theme'] = $studio_theme_slug;
 } else {
-	$studio_warnings[] = 'El tema studio-theme no existe o tiene errores; se mantiene el tema predeterminado.';
+	$studio_warnings[] = sprintf( 'El tema %s no existe o tiene errores; se mantiene el tema predeterminado.', $studio_theme_slug );
 }
 
 // 3a. Plugins locales (solo carpetas de wordpress/plugins montadas en wp-content/plugins).
@@ -87,7 +88,7 @@ foreach ( (array) ( $studio_blueprint['plugins'] ?? array() ) as $studio_plugin_
 		}
 	}
 	if ( null === $studio_file ) {
-		$studio_warnings[] = sprintf( 'Plugin «%s» no encontrado en wordpress/plugins.', $studio_plugin_slug );
+		$studio_warnings[] = sprintf( 'Plugin «%s» no encontrado.', $studio_plugin_slug );
 		continue;
 	}
 	$studio_result = activate_plugin( $studio_file );

@@ -1,14 +1,18 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { getGetStudioQueryKey, getListSitesQueryKey } from '@workspace/api-client-react';
 import { clsx } from 'clsx';
-import { BookOpen, Code2, ExternalLink, LayoutDashboard, MonitorSmartphone, Package, Palette } from 'lucide-react';
-import { type ReactNode, useEffect } from 'react';
+import { BookOpen, Code2, ExternalLink, Globe, LayoutDashboard, MonitorSmartphone, Package, Palette } from 'lucide-react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'wouter';
 
 import { loginUrl, useStudio } from '../lib/studio';
 import { ErrorBoundary } from './error-boundary';
 import { RuntimeIndicator } from './runtime-status';
+import { SiteSwitcher } from './site-switcher';
 
 const NAV = [
   { href: '/', label: 'Resumen', icon: LayoutDashboard },
+  { href: '/sites', label: 'Sitios', icon: Globe },
   { href: '/files', label: 'Código fuente', icon: Code2 },
   { href: '/preview', label: 'Vista previa', icon: MonitorSmartphone },
   { href: '/exports', label: 'Exportaciones', icon: Package },
@@ -21,6 +25,18 @@ export function Shell({ children }: { children: ReactNode }) {
   const { data } = useStudio();
   const accent = data?.settings.accentColor;
   const studioName = data?.settings.studioName ?? 'Theme Studio';
+
+  // Al cambiar de sitio, lo cargado del anterior (archivos, blueprint, vista previa) deja de valer.
+  const site = data?.activeSite.slug;
+  const previousSite = useRef(site);
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (previousSite.current && site && previousSite.current !== site) {
+      const shared = [getGetStudioQueryKey()[0], getListSitesQueryKey()[0]] as unknown[];
+      void queryClient.resetQueries({ predicate: (query) => !shared.includes(query.queryKey[0]) });
+    }
+    previousSite.current = site;
+  }, [site, queryClient]);
 
   useEffect(() => {
     if (accent) document.documentElement.style.setProperty('--studio-accent', accent);
@@ -43,6 +59,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <RuntimeIndicator status={data?.runtime} />
           </div>
         </div>
+        <SiteSwitcher active={site} />
         <nav aria-label="Secciones" className="flex gap-1 overflow-x-auto px-3 pb-3 md:flex-col md:overflow-visible">
           {NAV.map(({ href, label, icon: Icon }) => (
             <Link
@@ -76,7 +93,10 @@ export function Shell({ children }: { children: ReactNode }) {
       </aside>
       <main className="min-w-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-6xl px-5 py-6 md:px-8 md:py-8">
-          <ErrorBoundary resetKey={location}>{children}</ErrorBoundary>
+          <ErrorBoundary resetKey={location}>
+            {/* Remontar al cambiar de sitio descarta borradores y formularios del anterior. */}
+            <div key={location === '/sites' ? 'sites' : site}>{children}</div>
+          </ErrorBoundary>
         </div>
       </main>
     </div>

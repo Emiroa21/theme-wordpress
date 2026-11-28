@@ -13,7 +13,19 @@ export {
   type WordPressRuntimeOptions,
 } from './runtime.js';
 export { SerialQueue, type QueueSnapshot } from './queue.js';
-export { RuntimeLockedError, activeLockOwner, isProcessAlive } from './lock.js';
+export { RuntimeLockedError, acquireProcessLock, activeLockOwner, isProcessAlive } from './lock.js';
+export {
+  createSiteSources,
+  ensureSites,
+  listSiteSlugs,
+  readSiteManifest,
+  writeActiveSite,
+  writeSiteManifest,
+  slugifySiteName,
+  SiteError,
+  type SiteManifest,
+  type NewSite,
+} from './sites.js';
 export {
   readStatusFile,
   type RuntimeState,
@@ -26,6 +38,10 @@ export {
   writeFileAtomic,
   ensurePrivateDir,
   listSubdirectories,
+  readActiveSite,
+  isSiteSlug,
+  DEFAULT_SITE,
+  TEMPLATE_THEME,
   type StudioPaths,
 } from './paths.js';
 export {

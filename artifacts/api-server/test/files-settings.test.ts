@@ -9,7 +9,7 @@ let ctx: TestContext;
 afterEach(() => ctx?.cleanup());
 afterAll(() => sharedLinter.dispose());
 
-const themeFile = (c: TestContext, rel: string) => path.join(c.paths.themesDir, 'studio-theme', rel);
+const themeFile = (c: TestContext, rel: string) => path.join(c.paths.siteThemeDir, rel);
 
 describe('código fuente', () => {
   it('lista los árboles del tema y del plugin', async () => {
@@ -106,7 +106,7 @@ describe('marca / ajustes', () => {
     accentColor: '#112233',
   };
 
-  it('escribe style.css, theme.json y studio.config.json juntos', async () => {
+  it('escribe style.css, theme.json y site.json juntos', async () => {
     ctx = createTestContext();
     const res = await ctx.api.put('/api/studio/settings').send(settings);
     expect(res.status).toBe(200);
@@ -118,7 +118,7 @@ describe('marca / ajustes', () => {
     expect(style.indexOf('*/')).toBeGreaterThan(style.indexOf('Description:'));
     const theme = JSON.parse(read(themeFile(ctx, 'theme.json')));
     expect(theme.settings.color.palette.find((p: { slug: string }) => p.slug === 'accent').color).toBe('#112233');
-    expect(JSON.parse(read(ctx.paths.configFile)).studioName).toBe('Mi Estudio');
+    expect(JSON.parse(read(ctx.paths.configFile)).settings.studioName).toBe('Mi Estudio');
     expect((await ctx.api.get('/api/studio')).body.activity[0].message).toBe('Marca actualizada');
   });
 

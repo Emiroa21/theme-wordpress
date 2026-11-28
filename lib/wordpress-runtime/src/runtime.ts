@@ -47,6 +47,8 @@ export interface WordPressRuntimeOptions {
   /** URL pública del sitio, p. ej. http://localhost:3000/api/wordpress */
   siteUrl: string;
   projectRoot?: string;
+  /** Sitio a servir (carpeta de `sites/`); por defecto, el activo. */
+  site?: string;
   /** Versión de WordPress a descargar en una instalación nueva (por defecto, la estable). */
   wordpressVersion?: string;
   logger?: RuntimeLogger;
@@ -103,7 +105,7 @@ export class WordPressRuntime {
   constructor(options: WordPressRuntimeOptions) {
     this.#options = options;
     this.siteUrl = options.siteUrl.replace(/\/+$/, '');
-    this.paths = resolveStudioPaths(options.projectRoot);
+    this.paths = resolveStudioPaths(options.projectRoot, options.site);
     this.#logger = options.logger ?? defaultLogger;
   }
 
@@ -257,7 +259,7 @@ export class WordPressRuntime {
     // Antes de aceptar tráfico: contraseña de admin aleatoria (generada dentro de PHP,
     // nunca sale de él) y semilla/blueprint.
     await this.#runScriptUnqueued(php, 'secure-admin', {});
-    const seed = await this.#runScriptUnqueued(php, 'seed', { blueprint });
+    const seed = await this.#runScriptUnqueued(php, 'seed', { blueprint, theme: paths.themeSlug });
     if (seed.seeded) this.#logger.info('Sitio inicializado con el blueprint.');
     for (const warning of Array.isArray(seed.warnings) ? seed.warnings : []) {
       this.#logger.warn(`Blueprint: ${String(warning)}`);
@@ -292,15 +294,21 @@ export class WordPressRuntime {
   /** Monta en vivo temas, plugins y scripts internos del repositorio. */
   async #mountSources(php: PHP): Promise<void> {
     const { paths } = this;
-    for (const theme of listSubdirectories(paths.themesDir)) {
-      await this.#mount(php, `${VFS_ROOT}/wp-content/themes/${theme}`, path.join(paths.themesDir, theme));
+    // Solo el tema propio del sitio: wordpress/themes es la plantilla de los sitios nuevos.
+    if (fs.existsSync(paths.siteThemeDir)) {
+      await this.#mount(php, `${VFS_ROOT}/wp-content/themes/${paths.themeSlug}`, paths.siteThemeDir);
     }
-    for (const plugin of listSubdirectories(paths.pluginsDir)) {
-      await this.#mount(
-        php,
-        `${VFS_ROOT}/wp-content/plugins/${plugin}`,
-        path.join(paths.pluginsDir, plugin),
-      );
+    // Plugins compartidos y, después, los propios del sitio (que no pueden suplantarlos).
+    const shared = listSubdirectories(paths.pluginsDir);
+    for (const plugin of shared) {
+      await this.#mount(php, `${VFS_ROOT}/wp-content/plugins/${plugin}`, path.join(paths.pluginsDir, plugin));
+    }
+    for (const plugin of listSubdirectories(paths.sitePluginsDir)) {
+      if (shared.includes(plugin)) {
+        this.#logger.warn(`Plugin «${plugin}» del sitio ignorado: ya existe un plugin compartido con ese nombre.`);
+        continue;
+      }
+      await this.#mount(php, `${VFS_ROOT}/wp-content/plugins/${plugin}`, path.join(paths.sitePluginsDir, plugin));
     }
     await this.#mount(php, VFS_SCRIPTS, paths.runtimeScriptsDir);
     ensurePrivateDir(paths.studioTmpDir);

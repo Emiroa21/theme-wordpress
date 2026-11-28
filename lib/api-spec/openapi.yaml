@@ -192,7 +192,7 @@ paths:
       tags: [studio]
       operationId: updateSettings
       summary: Guardar la marca
-      description: Escribe style.css, theme.json y studio.config.json en una transacción por lotes.
+      description: Escribe style.css, theme.json y site.json del sitio activo en una transacción por lotes.
       requestBody:
         required: true
         content:
@@ -392,7 +392,7 @@ paths:
       summary: Leer el blueprint de inicialización
       responses:
         '200':
-          description: Contenido de wordpress/studio.blueprint.json.
+          description: Blueprint del sitio activo.
           content:
             application/json:
               schema:
@@ -422,8 +422,138 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
 
+  /studio/sites:
+    get:
+      tags: [studio]
+      operationId: listSites
+      summary: Listar los sitios
+      responses:
+        '200':
+          description: Sitios del estudio.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteList'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [studio]
+      operationId: createSite
+      summary: Crear un sitio a partir de la plantilla
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSiteRequest'
+      responses:
+        '201':
+          description: Sitio creado (no se activa solo).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Site'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /studio/sites/{slug}:
+    parameters:
+      - $ref: '#/components/parameters/SiteSlug'
+    get:
+      tags: [studio]
+      operationId: getSite
+      summary: Leer un sitio
+      responses:
+        '200':
+          description: Sitio.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Site'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [studio]
+      operationId: updateSite
+      summary: Cambiar nombre o descripción
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSiteRequest'
+      responses:
+        '200':
+          description: Sitio actualizado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Site'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [studio]
+      operationId: deleteSite
+      summary: Borrar los datos de un sitio
+      description: Borra la instalación local (base, medios y exportaciones). Con deleteSources también borra sites/<slug>. El sitio activo no se puede borrar (409).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeleteSiteRequest'
+      responses:
+        '204':
+          description: Datos borrados.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /studio/sites/{slug}/activate:
+    parameters:
+      - $ref: '#/components/parameters/SiteSlug'
+    post:
+      tags: [studio]
+      operationId: activateSite
+      summary: Activar un sitio
+      description: Solo hay un WordPress en marcha. Detiene el actual y arranca el elegido sin bloquear.
+      responses:
+        '202':
+          description: El sitio pasa a ser el activo; su WordPress arranca en segundo plano.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Site'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
 components:
   parameters:
+    SiteSlug:
+      name: slug
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/SiteSlug'
     SourceRoot:
       name: root
       in: query
@@ -532,6 +662,10 @@ components:
         - EXPORT_SPACE_LIMIT
         - CONFIRMATION_REQUIRED
         - BUSY
+        - SITE_EXISTS
+        - SITE_ACTIVE
+        - SITE_CHANGED
+        - SITE_IN_USE
         - INTERNAL
 
     ApiError:
@@ -599,6 +733,84 @@ components:
           maxLength: 500
         accentColor:
           $ref: '#/components/schemas/HexColor'
+
+    SiteSlug:
+      type: string
+      pattern: '^[a-z][a-z0-9-]{1,39}$'
+
+    Site:
+      type: object
+      required: [slug, name, description, themeSlug, accentColor, createdAt, updatedAt, active, installed]
+      properties:
+        slug:
+          $ref: '#/components/schemas/SiteSlug'
+        name:
+          type: string
+        description:
+          type: string
+        themeSlug:
+          type: string
+          description: Carpeta del tema del sitio.
+        accentColor:
+          $ref: '#/components/schemas/HexColor'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        active:
+          type: boolean
+        installed:
+          type: boolean
+          description: Ya tiene una instalación de WordPress local.
+
+    SiteList:
+      type: object
+      required: [sites]
+      properties:
+        sites:
+          type: array
+          items:
+            $ref: '#/components/schemas/Site'
+
+    CreateSiteRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        description:
+          type: string
+          maxLength: 500
+        slug:
+          $ref: '#/components/schemas/SiteSlug'
+        accentColor:
+          $ref: '#/components/schemas/HexColor'
+
+    UpdateSiteRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        description:
+          type: string
+          maxLength: 500
+
+    DeleteSiteRequest:
+      type: object
+      required: [confirm]
+      properties:
+        confirm:
+          type: boolean
+          description: Debe ser true.
+        deleteSources:
+          type: boolean
+          description: Borrar también las fuentes (sites/<slug>).
 
     PackageInfo:
       type: object
@@ -735,7 +947,7 @@ components:
           type: string
         kind:
           type: string
-          enum: [settings, sync, export, delete, file, blueprint, runtime]
+          enum: [settings, sync, export, delete, file, blueprint, runtime, site]
         message:
           type: string
           examples: [Tema sincronizado]
@@ -745,8 +957,10 @@ components:
 
     StudioState:
       type: object
-      required: [settings, runtime, theme, plugin, exports, retention, storage, activity]
+      required: [activeSite, settings, runtime, theme, plugin, exports, retention, storage, activity]
       properties:
+        activeSite:
+          $ref: '#/components/schemas/Site'
         settings:
           $ref: '#/components/schemas/StudioSettings'
         runtime:
@@ -866,6 +1080,9 @@ components:
               type: [string, 'null']
               pattern: '^[a-f0-9]{64}$'
               description: sha256 leído al abrir; null para crear un archivo nuevo.
+            site:
+              $ref: '#/components/schemas/SiteSlug'
+              description: Sitio en el que se abrió el archivo; 409 SITE_CHANGED si ya no es el activo.
 
     Diagnostic:
       type: object

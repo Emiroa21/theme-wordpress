@@ -27,6 +27,10 @@ export type ApiErrorCode =
   | 'EXPORT_SPACE_LIMIT'
   | 'CONFIRMATION_REQUIRED'
   | 'BUSY'
+  | 'SITE_EXISTS'
+  | 'SITE_ACTIVE'
+  | 'SITE_CHANGED'
+  | 'SITE_IN_USE'
   | 'INTERNAL';
 
 export class HttpError extends Error {

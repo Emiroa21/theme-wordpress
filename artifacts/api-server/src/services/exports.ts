@@ -4,7 +4,7 @@ import path from 'node:path';
 import { ensurePrivateDir, type StudioPaths } from '@workspace/wordpress-runtime';
 
 import { HttpError } from '../errors.js';
-import { pluginDir, PLUGIN_SLUG, puenteDir, PUENTE_SLUG, THEME_SLUG, themeDir, today } from './project.js';
+import { pluginDir, PLUGIN_SLUG, puenteDir, PUENTE_SLUG, themeDir, today } from './project.js';
 import type { StateStore, StoredExport } from './state-store.js';
 import { copyDirectoryMetered, type StorageGuard } from './storage.js';
 import type { ExportRecord, ExportType, SqlTarget, StudioRuntime } from './types.js';
@@ -37,7 +37,8 @@ export interface ExportManagerDeps {
   paths: StudioPaths;
   store: StateStore;
   storage: StorageGuard;
-  runtime: StudioRuntime;
+  /** WordPress del sitio; falla si ya no es el activo. */
+  runtime: () => StudioRuntime;
   /** Sincroniza el Editor con los archivos antes de exportar el tema. */
   syncTheme: () => Promise<unknown>;
 }
@@ -187,27 +188,27 @@ export class ExportManager {
   #fileName(type: ExportType, sqlTarget: SqlTarget): string {
     switch (type) {
       case 'theme':
-        return `${THEME_SLUG}-${today()}.zip`;
+        return `${this.#deps.paths.themeSlug}-${today()}.zip`;
       case 'plugin':
         return `${PLUGIN_SLUG}-${today()}.zip`;
       case 'puente':
         return `${PUENTE_SLUG}-${today()}.zip`;
       case 'backup':
-        return `studio-backup-${today()}.zip`;
+        return `${this.#deps.paths.siteSlug}-backup-${today()}.zip`;
       case 'sql':
-        return `studio-db-${today()}${sqlTarget === 'mariadb1011' ? '-mariadb' : ''}.sql`;
+        return `${this.#deps.paths.siteSlug}-db-${today()}${sqlTarget === 'mariadb1011' ? '-mariadb' : ''}.sql`;
     }
   }
 
   async #createZip(id: string, type: Exclude<ExportType, 'sql'>, cleanup: string[]): Promise<string> {
-    const { paths, storage, runtime } = this.#deps;
+    const { paths, storage } = this.#deps;
     const partial = path.join(paths.studioTmpDir, `${id}.zip.partial`);
     cleanup.push(partial);
     let entries: ZipEntry[];
 
     if (type === 'theme') {
       await this.#deps.syncTheme();
-      entries = [{ kind: 'directory', source: themeDir(paths), prefix: THEME_SLUG, distignore: true }];
+      entries = [{ kind: 'directory', source: themeDir(paths), prefix: paths.themeSlug, distignore: true }];
     } else if (type === 'plugin') {
       entries = [{ kind: 'directory', source: pluginDir(paths), prefix: PLUGIN_SLUG, distignore: true }];
     } else if (type === 'puente') {
@@ -221,18 +222,15 @@ export class ExportManager {
       const copyDir = path.join(paths.studioTmpDir, `${id}-backup`);
       cleanup.push(copyDir);
       const copyMeter = storage.meter('La copia temporal del CMS');
-      await runtime.exclusive('backup snapshot', async () => {
+      await this.#deps.runtime().exclusive('backup snapshot', async () => {
         copyDirectoryMetered(paths.htdocsDir, path.join(copyDir, 'htdocs'), copyMeter, (rel) => rel.endsWith('.lock'));
       });
       entries = [
         { kind: 'text', name: 'LEEME-COPIA-PRIVADA.txt', contents: BACKUP_README },
         { kind: 'directory', source: path.join(copyDir, 'htdocs'), prefix: 'htdocs' },
-        { kind: 'directory', source: paths.themesDir, prefix: 'sources/themes' },
+        { kind: 'directory', source: paths.siteSourceDir, prefix: `sources/sites/${paths.siteSlug}` },
         { kind: 'directory', source: paths.pluginsDir, prefix: 'sources/plugins' },
         { kind: 'directory', source: paths.runtimeScriptsDir, prefix: 'sources/runtime' },
-        ...[paths.configFile, paths.blueprintFile]
-          .filter((file) => fs.existsSync(file))
-          .map((file): ZipEntry => ({ kind: 'file', source: file, name: `sources/${path.basename(file)}` })),
       ];
     }
 
@@ -241,12 +239,12 @@ export class ExportManager {
   }
 
   async #createSql(id: string, target: SqlTarget, cleanup: string[]): Promise<string> {
-    const { paths, storage, runtime } = this.#deps;
+    const { paths, storage } = this.#deps;
     const name = `${id}.sql.partial`;
     const partial = path.join(paths.studioTmpDir, name);
     cleanup.push(partial);
     const meter = storage.meter('El volcado SQL');
-    await runtime.runScript('export-sql', { file: name, target, maxBytes: meter.remaining });
+    await this.#deps.runtime().runScript('export-sql', { file: name, target, maxBytes: meter.remaining });
     if (!fs.existsSync(partial)) throw new HttpError(500, 'EXPORT_FAILED', 'El volcado SQL no se generó.');
     fs.chmodSync(partial, 0o600);
     meter.add(fs.statSync(partial).size);

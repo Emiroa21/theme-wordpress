@@ -14,6 +14,7 @@ import { NotFoundPage } from './pages/not-found';
 import { OverviewPage } from './pages/overview';
 import { PreviewPage } from './pages/preview';
 import { SettingsPage } from './pages/settings';
+import { SitesPage } from './pages/sites';
 import { Spinner } from './components/ui';
 
 // El editor (CodeMirror) es la parte más pesada: se descarga solo al abrir «Código fuente».
@@ -44,6 +45,7 @@ createRoot(document.getElementById('root')!).render(
             <Suspense fallback={<Spinner />}>
               <Switch>
                 <Route path="/" component={OverviewPage} />
+                <Route path="/sites" component={SitesPage} />
                 <Route path="/files" component={FilesPage} />
                 <Route path="/preview" component={PreviewPage} />
                 <Route path="/exports" component={ExportsPage} />

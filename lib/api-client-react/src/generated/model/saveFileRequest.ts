@@ -14,6 +14,7 @@
  *
  * OpenAPI spec version: 0.1.0
  */
+import type { SiteSlug } from './siteSlug';
 import type { ValidateFileRequest } from './validateFileRequest';
 
 export type SaveFileRequest = ValidateFileRequest & {
@@ -23,4 +24,6 @@ export type SaveFileRequest = ValidateFileRequest & {
    * @pattern ^[a-f0-9]{64}$
    */
   expectedSha256?: string | null;
+  /** Sitio en el que se abrió el archivo; 409 SITE_CHANGED si ya no es el activo. */
+  site?: SiteSlug;
 };

@@ -77,8 +77,8 @@ describe('exportaciones', () => {
   it('el ZIP del tema sincroniza antes y excluye node_modules', async () => {
     ctx = createTestContext();
     fakeEmptySync(ctx);
-    fs.mkdirSync(path.join(ctx.paths.themesDir, 'studio-theme', 'node_modules', 'x'), { recursive: true });
-    fs.writeFileSync(path.join(ctx.paths.themesDir, 'studio-theme', 'node_modules', 'x', 'basura.js'), '1');
+    fs.mkdirSync(path.join(ctx.paths.siteThemeDir, 'node_modules', 'x'), { recursive: true });
+    fs.writeFileSync(path.join(ctx.paths.siteThemeDir, 'node_modules', 'x', 'basura.js'), '1');
     const res = await ctx.api.post('/api/studio/export').send({ type: 'theme' });
     expect(res.status).toBe(201);
     expect(ctx.runtime.calls[0]?.script).toBe('sync-theme');
@@ -225,7 +225,7 @@ describe('sincronizar tema', () => {
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ templates: ['index', 'landing'], parts: ['sidebar'], globalStyles: true });
     expect(res.body.warnings).toHaveLength(1);
-    const dir = path.join(ctx.paths.themesDir, 'studio-theme');
+    const dir = path.join(ctx.paths.siteThemeDir);
     expect(read(path.join(dir, 'templates', 'index.html'))).toContain('Nuevo');
     const theme = JSON.parse(read(path.join(dir, 'theme.json')));
     expect(theme.settings.color.palette.map((p: { slug: string }) => p.slug)).toEqual(['accent', 'extra']);
@@ -243,11 +243,11 @@ describe('sincronizar tema', () => {
       parts: [],
       ids: [1],
     }));
-    const before = read(path.join(ctx.paths.themesDir, 'studio-theme', 'templates', 'index.html'));
+    const before = read(path.join(ctx.paths.siteThemeDir, 'templates', 'index.html'));
     const res = await ctx.api.post('/api/studio/sync');
     expect(res.status).toBe(500);
     expect(res.body.code).toBe('SYNC_FAILED');
-    expect(read(path.join(ctx.paths.themesDir, 'studio-theme', 'templates', 'index.html'))).toBe(before);
+    expect(read(path.join(ctx.paths.siteThemeDir, 'templates', 'index.html'))).toBe(before);
     expect(ctx.runtime.calls.filter((c) => c.args.mode === 'clear')).toEqual([]);
   });
 

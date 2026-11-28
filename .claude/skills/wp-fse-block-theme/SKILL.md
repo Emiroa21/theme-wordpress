@@ -1,6 +1,6 @@
 ---
 name: wp-fse-block-theme
-description: Úsala al modificar wordpress/themes/studio-theme o wordpress/plugins/studio-blocks (plantillas, partes, patrones, theme.json, bloques).
+description: Úsala al modificar sites/<slug>/theme, la plantilla wordpress/themes/studio-theme o wordpress/plugins/studio-blocks (plantillas, partes, patrones, theme.json, bloques).
 ---
 
 # Tema de bloques FSE y Studio Blocks

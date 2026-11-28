@@ -1,5 +1,7 @@
 import type {
   CreateExportResponse,
+  CreateSiteBody,
+  CreateSiteResponse,
   GetPreviewInfoResponse,
   GetStudioResponse,
   ListFilesResponse,
@@ -8,6 +10,7 @@ import type {
   UpdateExportLimitsBody,
   UpdateExportRetentionBody,
   UpdateSettingsBody,
+  UpdateSiteBody,
   ValidateFileResponse,
 } from '@workspace/api-zod';
 import type { z } from 'zod';
@@ -36,6 +39,9 @@ export type ValidationResult = z.infer<typeof ValidateFileResponse>;
 export type SyncResult = z.infer<typeof SyncThemeResponse>;
 export type PreviewInfo = z.infer<typeof GetPreviewInfoResponse>;
 export type SourceRoot = 'theme' | 'plugin';
+export type Site = z.infer<typeof CreateSiteResponse>;
+export type CreateSiteInput = z.infer<typeof CreateSiteBody>;
+export type UpdateSiteInput = z.infer<typeof UpdateSiteBody>;
 
 /**
  * Lo que la API necesita del runtime de WordPress. `WordPressRuntime` lo cumple;
@@ -48,4 +54,10 @@ export interface StudioRuntime {
   request(request: PHPRequest): Promise<PHPResponse>;
   runScript(script: InternalScript, args?: Record<string, unknown>): Promise<ScriptResult>;
   exclusive<T>(label: string, task: () => Promise<T>): Promise<T>;
+}
+
+/** Runtime que la API puede arrancar y detener al cambiar de sitio. */
+export interface ManagedRuntime extends StudioRuntime {
+  start(): Promise<void>;
+  stop(): Promise<void>;
 }

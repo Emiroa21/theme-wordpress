@@ -20,6 +20,8 @@ import * as zod from 'zod';
  * Ajustes, estado del runtime, tema, plugin, exportaciones, retención, almacenamiento y actividad.
  * @summary Estado general del estudio
  */
+export const getStudioResponseActiveSiteSlugRegExp = new RegExp('^[a-z][a-z0-9-]{1,39}$');
+export const getStudioResponseActiveSiteAccentColorRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
 export const getStudioResponseSettingsStudioNameMin = 1;
 export const getStudioResponseSettingsStudioNameMax = 80;
 
@@ -58,6 +60,17 @@ export const getStudioResponseStorageUsedBytesMin = 0;
 export const getStudioResponseStorageDiskFreeBytesMin = 0;
 
 export const GetStudioResponse = zod.object({
+  activeSite: zod.object({
+    slug: zod.string().regex(getStudioResponseActiveSiteSlugRegExp),
+    name: zod.string(),
+    description: zod.string(),
+    themeSlug: zod.string().describe('Carpeta del tema del sitio.'),
+    accentColor: zod.string().regex(getStudioResponseActiveSiteAccentColorRegExp),
+    createdAt: zod.iso.datetime({ offset: true }),
+    updatedAt: zod.iso.datetime({ offset: true }),
+    active: zod.boolean(),
+    installed: zod.boolean().describe('Ya tiene una instalación de WordPress local.'),
+  }),
   settings: zod.object({
     studioName: zod
       .string()
@@ -162,7 +175,16 @@ export const GetStudioResponse = zod.object({
   activity: zod.array(
     zod.object({
       id: zod.string(),
-      kind: zod.enum(['settings', 'sync', 'export', 'delete', 'file', 'blueprint', 'runtime']),
+      kind: zod.enum([
+        'settings',
+        'sync',
+        'export',
+        'delete',
+        'file',
+        'blueprint',
+        'runtime',
+        'site',
+      ]),
       message: zod.string(),
       at: zod.iso.datetime({ offset: true }),
     }),
@@ -262,6 +284,7 @@ export const saveFileBodyOnePathRegExp = new RegExp(
 export const saveFileBodyOneContentMax = 1048576;
 
 export const saveFileBodyTwoExpectedSha256RegExp = new RegExp('^[a-f0-9]{64}$');
+export const saveFileBodyTwoSiteRegExp = new RegExp('^[a-z][a-z0-9-]{1,39}$');
 
 export const SaveFileBody = zod
   .object({
@@ -280,6 +303,11 @@ export const SaveFileBody = zod
         .regex(saveFileBodyTwoExpectedSha256RegExp)
         .nullish()
         .describe('sha256 leído al abrir; null para crear un archivo nuevo.'),
+      site: zod
+        .string()
+        .regex(saveFileBodyTwoSiteRegExp)
+        .optional()
+        .describe('Sitio en el que se abrió el archivo; 409 SITE_CHANGED si ya no es el activo.'),
     }),
   );
 
@@ -347,7 +375,7 @@ export const ValidateFileResponse = zod.object({
 });
 
 /**
- * Escribe style.css, theme.json y studio.config.json en una transacción por lotes.
+ * Escribe style.css, theme.json y site.json del sitio activo en una transacción por lotes.
  * @summary Guardar la marca
  */
 export const updateSettingsBodyStudioNameMin = 1;
@@ -785,4 +813,159 @@ export const UpdateBlueprintResponse = zod.object({
   permalinkStructure: zod.string().default(updateBlueprintResponsePermalinkStructureDefault),
   siteTitle: zod.string().max(updateBlueprintResponseSiteTitleMax).optional(),
   tagline: zod.string().max(updateBlueprintResponseTaglineMax).optional(),
+});
+
+/**
+ * @summary Listar los sitios
+ */
+export const listSitesResponseSitesItemSlugRegExp = new RegExp('^[a-z][a-z0-9-]{1,39}$');
+export const listSitesResponseSitesItemAccentColorRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+
+export const ListSitesResponse = zod.object({
+  sites: zod.array(
+    zod.object({
+      slug: zod.string().regex(listSitesResponseSitesItemSlugRegExp),
+      name: zod.string(),
+      description: zod.string(),
+      themeSlug: zod.string().describe('Carpeta del tema del sitio.'),
+      accentColor: zod.string().regex(listSitesResponseSitesItemAccentColorRegExp),
+      createdAt: zod.iso.datetime({ offset: true }),
+      updatedAt: zod.iso.datetime({ offset: true }),
+      active: zod.boolean(),
+      installed: zod.boolean().describe('Ya tiene una instalación de WordPress local.'),
+    }),
+  ),
+});
+
+/**
+ * @summary Crear un sitio a partir de la plantilla
+ */
+export const createSiteBodyNameMin = 1;
+export const createSiteBodyNameMax = 80;
+
+export const createSiteBodyDescriptionMax = 500;
+
+export const createSiteBodySlugRegExp = new RegExp('^[a-z][a-z0-9-]{1,39}$');
+export const createSiteBodyAccentColorRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+
+export const CreateSiteBody = zod.object({
+  name: zod.string().min(createSiteBodyNameMin).max(createSiteBodyNameMax),
+  description: zod.string().max(createSiteBodyDescriptionMax).optional(),
+  slug: zod.string().regex(createSiteBodySlugRegExp).optional(),
+  accentColor: zod.string().regex(createSiteBodyAccentColorRegExp).optional(),
+});
+
+export const createSiteResponseSlugRegExp = new RegExp('^[a-z][a-z0-9-]{1,39}$');
+export const createSiteResponseAccentColorRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+
+export const CreateSiteResponse = zod.object({
+  slug: zod.string().regex(createSiteResponseSlugRegExp),
+  name: zod.string(),
+  description: zod.string(),
+  themeSlug: zod.string().describe('Carpeta del tema del sitio.'),
+  accentColor: zod.string().regex(createSiteResponseAccentColorRegExp),
+  createdAt: zod.iso.datetime({ offset: true }),
+  updatedAt: zod.iso.datetime({ offset: true }),
+  active: zod.boolean(),
+  installed: zod.boolean().describe('Ya tiene una instalación de WordPress local.'),
+});
+
+/**
+ * @summary Leer un sitio
+ */
+export const getSitePathSlugRegExp = new RegExp('^[a-z][a-z0-9-]{1,39}$');
+
+export const GetSiteParams = zod.object({
+  slug: zod.string().regex(getSitePathSlugRegExp),
+});
+
+export const getSiteResponseSlugRegExp = new RegExp('^[a-z][a-z0-9-]{1,39}$');
+export const getSiteResponseAccentColorRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+
+export const GetSiteResponse = zod.object({
+  slug: zod.string().regex(getSiteResponseSlugRegExp),
+  name: zod.string(),
+  description: zod.string(),
+  themeSlug: zod.string().describe('Carpeta del tema del sitio.'),
+  accentColor: zod.string().regex(getSiteResponseAccentColorRegExp),
+  createdAt: zod.iso.datetime({ offset: true }),
+  updatedAt: zod.iso.datetime({ offset: true }),
+  active: zod.boolean(),
+  installed: zod.boolean().describe('Ya tiene una instalación de WordPress local.'),
+});
+
+/**
+ * @summary Cambiar nombre o descripción
+ */
+export const updateSitePathSlugRegExp = new RegExp('^[a-z][a-z0-9-]{1,39}$');
+
+export const UpdateSiteParams = zod.object({
+  slug: zod.string().regex(updateSitePathSlugRegExp),
+});
+
+export const updateSiteBodyNameMin = 1;
+export const updateSiteBodyNameMax = 80;
+
+export const updateSiteBodyDescriptionMax = 500;
+
+export const UpdateSiteBody = zod.object({
+  name: zod.string().min(updateSiteBodyNameMin).max(updateSiteBodyNameMax).optional(),
+  description: zod.string().max(updateSiteBodyDescriptionMax).optional(),
+});
+
+export const updateSiteResponseSlugRegExp = new RegExp('^[a-z][a-z0-9-]{1,39}$');
+export const updateSiteResponseAccentColorRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+
+export const UpdateSiteResponse = zod.object({
+  slug: zod.string().regex(updateSiteResponseSlugRegExp),
+  name: zod.string(),
+  description: zod.string(),
+  themeSlug: zod.string().describe('Carpeta del tema del sitio.'),
+  accentColor: zod.string().regex(updateSiteResponseAccentColorRegExp),
+  createdAt: zod.iso.datetime({ offset: true }),
+  updatedAt: zod.iso.datetime({ offset: true }),
+  active: zod.boolean(),
+  installed: zod.boolean().describe('Ya tiene una instalación de WordPress local.'),
+});
+
+/**
+ * Borra la instalación local (base, medios y exportaciones). Con deleteSources también borra sites/<slug>. El sitio activo no se puede borrar (409).
+ * @summary Borrar los datos de un sitio
+ */
+export const deleteSitePathSlugRegExp = new RegExp('^[a-z][a-z0-9-]{1,39}$');
+
+export const DeleteSiteParams = zod.object({
+  slug: zod.string().regex(deleteSitePathSlugRegExp),
+});
+
+export const DeleteSiteBody = zod.object({
+  confirm: zod.boolean().describe('Debe ser true.'),
+  deleteSources: zod.boolean().optional().describe('Borrar también las fuentes (sites/<slug>).'),
+});
+
+export const DeleteSiteResponse = zod.void();
+
+/**
+ * Solo hay un WordPress en marcha. Detiene el actual y arranca el elegido sin bloquear.
+ * @summary Activar un sitio
+ */
+export const activateSitePathSlugRegExp = new RegExp('^[a-z][a-z0-9-]{1,39}$');
+
+export const ActivateSiteParams = zod.object({
+  slug: zod.string().regex(activateSitePathSlugRegExp),
+});
+
+export const activateSiteResponseSlugRegExp = new RegExp('^[a-z][a-z0-9-]{1,39}$');
+export const activateSiteResponseAccentColorRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+
+export const ActivateSiteResponse = zod.object({
+  slug: zod.string().regex(activateSiteResponseSlugRegExp),
+  name: zod.string(),
+  description: zod.string(),
+  themeSlug: zod.string().describe('Carpeta del tema del sitio.'),
+  accentColor: zod.string().regex(activateSiteResponseAccentColorRegExp),
+  createdAt: zod.iso.datetime({ offset: true }),
+  updatedAt: zod.iso.datetime({ offset: true }),
+  active: zod.boolean(),
+  installed: zod.boolean().describe('Ya tiene una instalación de WordPress local.'),
 });

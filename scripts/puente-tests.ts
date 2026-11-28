@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { findProjectRoot, WordPressRuntime } from '@workspace/wordpress-runtime';
+import { ensureSites, findProjectRoot, WordPressRuntime } from '@workspace/wordpress-runtime';
 
 const MARKER = '@@PUENTE_TESTS@@';
 const repo = findProjectRoot();
@@ -27,6 +27,7 @@ export function createTempProject(name: string, blueprint: Record<string, unknow
   const cache = path.join(repo, '.local', 'cache');
   if (fs.existsSync(cache)) fs.cpSync(cache, path.join(root, '.local', 'cache'), { recursive: true });
   fs.writeFileSync(path.join(root, 'wordpress', 'studio.blueprint.json'), JSON.stringify(blueprint, null, 2));
+  ensureSites(root);
   return root;
 }
 

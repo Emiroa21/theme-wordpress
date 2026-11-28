@@ -356,7 +356,7 @@ export function ExportsPage() {
       )}
       <div className="space-y-6">
         <CreateExports />
-        <Card title="Historial" description="Los archivos se guardan en .local/studio/exports (privado, fuera de Git).">
+        <Card title="Historial" description="Los archivos se guardan en .local/sites/&lt;sitio&gt;/studio/exports (privado, fuera de Git).">
           <ExportsTable exports={data.exports} />
         </Card>
         <div className="grid gap-6 lg:grid-cols-2">

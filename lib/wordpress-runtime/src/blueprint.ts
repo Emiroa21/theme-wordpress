@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { UpdateBlueprintBody } from '@workspace/api-zod';
 import type { z } from 'zod';
 
-/** Preset de inicialización (wordpress/studio.blueprint.json), validado con el contrato. */
+/** Preset de inicialización (sites/<sitio>/blueprint.json), validado con el contrato. */
 export type StudioBlueprint = z.infer<typeof UpdateBlueprintBody>;
 
 const PATTERN_SLUG = /^[a-z0-9-]+\/[a-z0-9-]+$/;
@@ -17,7 +17,7 @@ export const DEFAULT_BLUEPRINT: StudioBlueprint = {
 
 export class BlueprintError extends Error {
   constructor(message: string) {
-    super(`studio.blueprint.json: ${message}`);
+    super(`blueprint.json: ${message}`);
     this.name = 'BlueprintError';
   }
 }

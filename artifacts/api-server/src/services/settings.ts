@@ -1,7 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { UpdateSettingsBody } from '@workspace/api-zod';
-import { type Diagnostic, type StudioPaths, validateThemeJson } from '@workspace/wordpress-runtime';
+import {
+  type Diagnostic,
+  readSiteManifest,
+  type StudioPaths,
+  validateThemeJson,
+} from '@workspace/wordpress-runtime';
 
 import { HttpError } from '../errors.js';
 import { type FileWrite, writeBatchAtomic } from './fs-atomic.js';
@@ -16,7 +21,7 @@ const DEFAULT_SETTINGS: StudioSettings = {
   accentColor: '#6d5dfc',
 };
 
-/** Ajustes actuales: studio.config.json, con el style.css como respaldo. */
+/** Ajustes actuales: site.json del sitio, con el style.css como respaldo. */
 export function readSettings(paths: StudioPaths): StudioSettings {
   const style = readTextIfExists(path.join(themeDir(paths), 'style.css'));
   const fallback: StudioSettings = {
@@ -26,7 +31,7 @@ export function readSettings(paths: StudioPaths): StudioSettings {
     description: readHeaderField(style, 'Description') ?? DEFAULT_SETTINGS.description,
   };
   try {
-    const parsed = UpdateSettingsBody.safeParse(JSON.parse(fs.readFileSync(paths.configFile, 'utf8')));
+    const parsed = UpdateSettingsBody.safeParse(readSiteManifest(paths.projectRoot, paths.siteSlug).settings);
     return parsed.success ? parsed.data : fallback;
   } catch {
     return fallback;
@@ -70,7 +75,7 @@ export function applyAccentColor(themeJson: Json, color: string): Json {
 }
 
 /**
- * Escribe la marca en style.css, theme.json y studio.config.json en una sola
+ * Escribe la marca en style.css, theme.json y site.json en una sola
  * transacción. Valida theme.json antes; si no es válido, no escribe nada (422).
  */
 export function saveSettings(paths: StudioPaths, settings: StudioSettings): StudioSettings {
@@ -102,10 +107,15 @@ export function saveSettings(paths: StudioPaths, settings: StudioSettings): Stud
     Description: settings.description,
   });
 
+  const manifest = {
+    ...readSiteManifest(paths.projectRoot, paths.siteSlug),
+    settings,
+    updatedAt: new Date().toISOString(),
+  };
   const writes: FileWrite[] = [
     { file: styleFile, contents: style },
     { file: themeJsonFile, contents: `${JSON.stringify(nextThemeJson, null, 2)}\n` },
-    { file: paths.configFile, contents: `${JSON.stringify(settings, null, 2)}\n` },
+    { file: paths.configFile, contents: `${JSON.stringify(manifest, null, 2)}\n` },
   ];
   writeBatchAtomic(writes);
   return settings;

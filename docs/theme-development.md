@@ -2,6 +2,8 @@
 
 ## Studio Theme (`wordpress/themes/studio-theme`)
 
+> Es la plantilla de los sitios nuevos. El tema de cada sitio se edita en `sites/<slug>/theme` (ver `multisite.md`).
+
 Tema de bloques (FSE) para WordPress 6.6+ y PHP 7.4+, sin fuentes ni imágenes externas.
 
 | Archivo | Función |

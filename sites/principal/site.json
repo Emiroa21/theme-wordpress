@@ -1,0 +1,14 @@
+{
+  "name": "Studio Theme",
+  "description": "",
+  "themeSlug": "studio-theme",
+  "createdAt": "2026-11-28T04:07:47.163Z",
+  "updatedAt": "2026-11-28T04:07:47.163Z",
+  "settings": {
+    "studioName": "Theme Studio",
+    "themeName": "Studio Theme",
+    "author": "Studio",
+    "description": "Tema de bloques neutro del estudio, punto de partida para un tema propio.",
+    "accentColor": "#6d5dfc"
+  }
+}

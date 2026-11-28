@@ -23,7 +23,7 @@ Plugin propio de WordPress (`wordpress/plugins/puente-sync`, prefijo `puente_`, 
 - Paquete: `manifest.json` (versiones, URL de origen, conteos y SHA-256 + tamaño de cada archivo), `terms.json`, `content-NNNN.json` (500 elementos por lote), `options.json`, `media/<sha256>.part-NNNN` (8 MiB) y `theme/<slug>/…`. ZIP con ZipArchive.
 - **Importar**: subida troceada y reanudable (el servidor indica desde qué byte seguir), verificación de tamaño y SHA-256 de cada archivo del manifest, rechazo de rutas con `..`, URLs convertidas al destino (también en datos serializados y bloques), segunda pasada para referencias, informe final origen/destino.
 - Modos: **Fusionar** (por UUID; la versión del paquete gana) y **Reemplazar** (exige escribir `CONFIRMAR`, crea antes un paquete de respaldo de la base de datos y borra las entradas que no vienen en el paquete; los medios se conservan).
-- Temas: se copian a `wp-content/themes` con respaldo de lo sobrescrito, exigen `install_themes` y no se activan solos. Dentro del estudio (`STUDIO_RUNTIME`) no se copian: allí los temas se editan en `wordpress/themes`.
+- Temas: se copian a `wp-content/themes` con respaldo de lo sobrescrito, exigen `install_themes` y no se activan solos. Dentro del estudio (`STUDIO_RUNTIME`) no se copian: allí los temas se editan en `sites/<slug>/theme`.
 
 ## API REST (`puente/v1`)
 

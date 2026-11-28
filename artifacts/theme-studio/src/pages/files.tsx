@@ -21,7 +21,7 @@ import { useToast } from '../components/toast';
 import { Alert, Badge, Button, Field, Input, PageHeader, Spinner } from '../components/ui';
 import { errorDiagnostics, errorMessage, isApiError } from '../lib/errors';
 import { formatBytes } from '../lib/format';
-import { useInvalidateStudio } from '../lib/studio';
+import { useInvalidateStudio, useStudio } from '../lib/studio';
 
 interface Selection {
   root: SourceRoot;
@@ -138,6 +138,12 @@ function FileEditor({ selection, onSaved, onDirtyChange }: { selection: Selectio
   const queryClient = useQueryClient();
   const invalidateStudio = useInvalidateStudio();
   const toast = useToast();
+  const studio = useStudio();
+  // El sitio en el que se abrió: la API rechaza el guardado si ya no es el activo.
+  const [site, setSite] = useState(studio.data?.activeSite.slug);
+  useEffect(() => {
+    if (!site && studio.data) setSite(studio.data.activeSite.slug);
+  }, [site, studio.data]);
   const params = { root: selection.root, path: selection.path };
   const file = useGetFile(params, {
     query: { queryKey: getGetFileQueryKey(params), enabled: !selection.isNew, staleTime: Infinity },
@@ -205,9 +211,10 @@ function FileEditor({ selection, onSaved, onDirtyChange }: { selection: Selectio
         path: selection.path,
         content,
         expectedSha256: selection.isNew ? null : (file.data?.sha256 ?? null),
+        ...(site ? { site } : {}),
       },
     });
-  }, [dirty, save, selection, content, file.data?.sha256]);
+  }, [dirty, save, selection, content, file.data?.sha256, site]);
 
   const reload = async () => {
     setConflict(false);
@@ -232,7 +239,7 @@ function FileEditor({ selection, onSaved, onDirtyChange }: { selection: Selectio
       <div className="flex flex-wrap items-center gap-3 border-b border-zinc-200 bg-white px-4 py-2.5">
         <div className="min-w-0 flex-1">
           <p className="truncate font-mono text-[13px] text-zinc-800">
-            <span className="text-zinc-400">{selection.root === 'theme' ? 'studio-theme/' : 'studio-blocks/'}</span>
+            <span className="text-zinc-400">{selection.root === 'theme' ? `${studio.data?.theme.slug ?? 'tema'}/` : 'studio-blocks/'}</span>
             {selection.path}
           </p>
           <p className="text-[11px] text-zinc-500">
