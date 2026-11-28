@@ -184,6 +184,7 @@ export const GetStudioResponse = zod.object({
         'blueprint',
         'runtime',
         'site',
+        'ai',
       ]),
       message: zod.string(),
       at: zod.iso.datetime({ offset: true }),
@@ -946,7 +947,7 @@ export const DeleteSiteBody = zod.object({
 export const DeleteSiteResponse = zod.void();
 
 /**
- * Solo hay un WordPress en marcha. Detiene el actual y arranca el elegido sin bloquear.
+ * Solo hay un WordPress en marcha. Detiene el actual y arranca el elegido sin bloquear. 409 AI_BUSY si hay una ejecución de IA en curso.
  * @summary Activar un sitio
  */
 export const activateSitePathSlugRegExp = new RegExp('^[a-z][a-z0-9-]{1,39}$');
@@ -968,4 +969,281 @@ export const ActivateSiteResponse = zod.object({
   updatedAt: zod.iso.datetime({ offset: true }),
   active: zod.boolean(),
   installed: zod.boolean().describe('Ya tiene una instalación de WordPress local.'),
+});
+
+/**
+ * Indica si hay credencial configurada. Nunca devuelve la clave.
+ * @summary Estado de la IA y agentes disponibles
+ */
+export const GetAiStatusResponse = zod.object({
+  configured: zod.boolean(),
+  model: zod.string(),
+  agents: zod.array(
+    zod.object({
+      id: zod.enum(['director', 'designer', 'builder', 'writer', 'reviewer']),
+      name: zod.string(),
+      description: zod.string(),
+    }),
+  ),
+  activeRunId: zod.uuid().optional().describe('Ejecución en curso en el sitio activo, si la hay.'),
+});
+
+/**
+ * @summary Conversaciones del sitio activo
+ */
+export const listAiThreadsResponseThreadsItemMessageCountMin = 0;
+
+export const ListAiThreadsResponse = zod.object({
+  threads: zod.array(
+    zod.object({
+      id: zod.uuid(),
+      title: zod.string(),
+      createdAt: zod.iso.datetime({ offset: true }),
+      updatedAt: zod.iso.datetime({ offset: true }),
+      messageCount: zod.int().min(listAiThreadsResponseThreadsItemMessageCountMin),
+    }),
+  ),
+});
+
+/**
+ * @summary Crear una conversación
+ */
+export const createAiThreadBodyTitleMin = 1;
+export const createAiThreadBodyTitleMax = 120;
+
+export const CreateAiThreadBody = zod.object({
+  title: zod.string().min(createAiThreadBodyTitleMin).max(createAiThreadBodyTitleMax).optional(),
+});
+
+export const CreateAiThreadResponse = zod.object({
+  id: zod.uuid(),
+  title: zod.string(),
+  createdAt: zod.iso.datetime({ offset: true }),
+  updatedAt: zod.iso.datetime({ offset: true }),
+  messages: zod.array(
+    zod.object({
+      role: zod.enum(['user', 'assistant']),
+      text: zod.string(),
+      agent: zod.enum(['director', 'designer', 'builder', 'writer', 'reviewer']),
+      at: zod.iso.datetime({ offset: true }),
+      runId: zod.uuid(),
+    }),
+  ),
+});
+
+/**
+ * @summary Leer una conversación
+ */
+export const GetAiThreadParams = zod.object({
+  threadId: zod.uuid(),
+});
+
+export const GetAiThreadResponse = zod.object({
+  id: zod.uuid(),
+  title: zod.string(),
+  createdAt: zod.iso.datetime({ offset: true }),
+  updatedAt: zod.iso.datetime({ offset: true }),
+  messages: zod.array(
+    zod.object({
+      role: zod.enum(['user', 'assistant']),
+      text: zod.string(),
+      agent: zod.enum(['director', 'designer', 'builder', 'writer', 'reviewer']),
+      at: zod.iso.datetime({ offset: true }),
+      runId: zod.uuid(),
+    }),
+  ),
+});
+
+/**
+ * Responde de inmediato; el progreso se consulta con getAiRun. 409 AI_NOT_CONFIGURED o AI_BUSY.
+ * @summary Enviar un mensaje y arrancar los agentes
+ */
+export const SendAiMessageParams = zod.object({
+  threadId: zod.uuid(),
+});
+
+export const sendAiMessageBodyTextMin = 1;
+export const sendAiMessageBodyTextMax = 20000;
+
+export const SendAiMessageBody = zod.object({
+  text: zod.string().min(sendAiMessageBodyTextMin).max(sendAiMessageBodyTextMax),
+  agent: zod.enum(['director', 'designer', 'builder', 'writer', 'reviewer']).optional(),
+});
+
+export const SendAiMessageResponse = zod.object({
+  runId: zod.uuid(),
+});
+
+/**
+ * @summary Progreso de una ejecución
+ */
+export const GetAiRunParams = zod.object({
+  runId: zod.uuid(),
+});
+
+export const getAiRunQueryAfterMin = 0;
+
+export const GetAiRunQueryParams = zod.object({
+  after: zod
+    .int()
+    .min(getAiRunQueryAfterMin)
+    .optional()
+    .describe('Devuelve solo los eventos con `seq` mayor.'),
+});
+
+export const getAiRunResponseEventsItemSeqMin = 1;
+
+export const getAiRunResponseUsageInputTokensMin = 0;
+
+export const getAiRunResponseUsageOutputTokensMin = 0;
+
+export const getAiRunResponseUsageCacheReadTokensMin = 0;
+
+export const getAiRunResponseUsageCacheWriteTokensMin = 0;
+
+export const getAiRunResponseUsageEstimatedCostUsdMin = 0;
+
+export const GetAiRunResponse = zod.object({
+  id: zod.uuid(),
+  threadId: zod.uuid(),
+  agent: zod.enum(['director', 'designer', 'builder', 'writer', 'reviewer']),
+  status: zod.enum(['running', 'done', 'error', 'cancelled']),
+  startedAt: zod.iso.datetime({ offset: true }),
+  finishedAt: zod.iso.datetime({ offset: true }).optional(),
+  error: zod.string().optional(),
+  events: zod.array(
+    zod.object({
+      seq: zod.int().min(getAiRunResponseEventsItemSeqMin),
+      at: zod.iso.datetime({ offset: true }),
+      agent: zod.enum(['director', 'designer', 'builder', 'writer', 'reviewer']),
+      type: zod.enum(['text', 'tool', 'file', 'content', 'delegate', 'plan', 'error']),
+      message: zod.string(),
+      ok: zod.boolean().optional(),
+      path: zod.string().optional(),
+    }),
+  ),
+  plan: zod.array(
+    zod.object({
+      title: zod.string(),
+      status: zod.enum(['pending', 'in_progress', 'done']),
+    }),
+  ),
+  changes: zod.array(
+    zod.object({
+      path: zod.string().describe('Relativa a sites/<slug>.'),
+      action: zod.enum(['created', 'modified', 'deleted']),
+    }),
+  ),
+  usage: zod.object({
+    inputTokens: zod.int().min(getAiRunResponseUsageInputTokensMin),
+    outputTokens: zod.int().min(getAiRunResponseUsageOutputTokensMin),
+    cacheReadTokens: zod.int().min(getAiRunResponseUsageCacheReadTokensMin),
+    cacheWriteTokens: zod.int().min(getAiRunResponseUsageCacheWriteTokensMin),
+    estimatedCostUsd: zod
+      .number()
+      .min(getAiRunResponseUsageEstimatedCostUsdMin)
+      .describe('Estimación orientativa con la tarifa del modelo principal.'),
+  }),
+  undone: zod.boolean(),
+});
+
+/**
+ * @summary Cancelar una ejecución en curso
+ */
+export const CancelAiRunParams = zod.object({
+  runId: zod.uuid(),
+});
+
+export const cancelAiRunResponseEventsItemSeqMin = 1;
+
+export const cancelAiRunResponseUsageInputTokensMin = 0;
+
+export const cancelAiRunResponseUsageOutputTokensMin = 0;
+
+export const cancelAiRunResponseUsageCacheReadTokensMin = 0;
+
+export const cancelAiRunResponseUsageCacheWriteTokensMin = 0;
+
+export const cancelAiRunResponseUsageEstimatedCostUsdMin = 0;
+
+export const CancelAiRunResponse = zod.object({
+  id: zod.uuid(),
+  threadId: zod.uuid(),
+  agent: zod.enum(['director', 'designer', 'builder', 'writer', 'reviewer']),
+  status: zod.enum(['running', 'done', 'error', 'cancelled']),
+  startedAt: zod.iso.datetime({ offset: true }),
+  finishedAt: zod.iso.datetime({ offset: true }).optional(),
+  error: zod.string().optional(),
+  events: zod.array(
+    zod.object({
+      seq: zod.int().min(cancelAiRunResponseEventsItemSeqMin),
+      at: zod.iso.datetime({ offset: true }),
+      agent: zod.enum(['director', 'designer', 'builder', 'writer', 'reviewer']),
+      type: zod.enum(['text', 'tool', 'file', 'content', 'delegate', 'plan', 'error']),
+      message: zod.string(),
+      ok: zod.boolean().optional(),
+      path: zod.string().optional(),
+    }),
+  ),
+  plan: zod.array(
+    zod.object({
+      title: zod.string(),
+      status: zod.enum(['pending', 'in_progress', 'done']),
+    }),
+  ),
+  changes: zod.array(
+    zod.object({
+      path: zod.string().describe('Relativa a sites/<slug>.'),
+      action: zod.enum(['created', 'modified', 'deleted']),
+    }),
+  ),
+  usage: zod.object({
+    inputTokens: zod.int().min(cancelAiRunResponseUsageInputTokensMin),
+    outputTokens: zod.int().min(cancelAiRunResponseUsageOutputTokensMin),
+    cacheReadTokens: zod.int().min(cancelAiRunResponseUsageCacheReadTokensMin),
+    cacheWriteTokens: zod.int().min(cancelAiRunResponseUsageCacheWriteTokensMin),
+    estimatedCostUsd: zod
+      .number()
+      .min(cancelAiRunResponseUsageEstimatedCostUsdMin)
+      .describe('Estimación orientativa con la tarifa del modelo principal.'),
+  }),
+  undone: zod.boolean(),
+});
+
+/**
+ * Restaura los archivos anteriores. No toca los archivos modificados después ni el contenido de WordPress (páginas, entradas, menús).
+ * @summary Deshacer los cambios de archivos de una ejecución
+ */
+export const UndoAiRunParams = zod.object({
+  runId: zod.uuid(),
+});
+
+export const UndoAiRunResponse = zod.object({
+  restored: zod.array(zod.string()),
+  skipped: zod.array(zod.string()).describe('Modificados después de la ejecución; se conservan.'),
+});
+
+/**
+ * @summary Contenido anterior y actual de un archivo cambiado
+ */
+export const GetAiRunDiffParams = zod.object({
+  runId: zod.uuid(),
+});
+
+export const getAiRunDiffQueryPathMin = 1;
+export const getAiRunDiffQueryPathMax = 300;
+
+export const GetAiRunDiffQueryParams = zod.object({
+  path: zod
+    .string()
+    .min(getAiRunDiffQueryPathMin)
+    .max(getAiRunDiffQueryPathMax)
+    .describe('Un `path` de los cambios de la ejecución.'),
+});
+
+export const GetAiRunDiffResponse = zod.object({
+  path: zod.string(),
+  before: zod.string().nullable().describe('Antes de la ejecución; null si no existía.'),
+  current: zod.string().nullable().describe('Ahora en disco; null si no existe.'),
+  changedSince: zod.boolean().describe('El archivo cambió después de la ejecución.'),
 });

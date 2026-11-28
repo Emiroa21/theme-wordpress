@@ -15,6 +15,8 @@ import {
   type StudioPaths,
 } from '@workspace/wordpress-runtime';
 
+import type { AiProvider } from '../src/ai/client.js';
+import type { AiLimits } from '../src/ai/manager.js';
 import { createApp, type StudioApp } from '../src/app.js';
 import type { ServerConfig } from '../src/config.js';
 import type { ExportManager } from '../src/services/exports.js';
@@ -98,7 +100,9 @@ export interface TestContext extends StudioApp {
 }
 
 /** Copia wordpress/ a un proyecto temporal y monta la app contra él. */
-export function createTestContext(options: { nodeEnv?: string; diskFree?: number } = {}): TestContext {
+export function createTestContext(
+  options: { nodeEnv?: string; diskFree?: number; aiProvider?: AiProvider; aiLimits?: AiLimits } = {},
+): TestContext {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-api-'));
   fs.writeFileSync(path.join(root, 'pnpm-workspace.yaml'), 'packages: []\n');
   fs.cpSync(path.join(repoRoot, 'wordpress'), path.join(root, 'wordpress'), { recursive: true });
@@ -121,6 +125,9 @@ export function createTestContext(options: { nodeEnv?: string; diskFree?: number
     },
     logger: pino({ level: 'silent' }),
     linter: sharedLinter,
+    // Sin proveedor explícito, la IA queda sin configurar: las pruebas nunca llaman a la API real.
+    aiProvider: options.aiProvider ?? { configured: () => false, create: () => { throw new Error('IA no simulada'); } },
+    ...(options.aiLimits ? { aiLimits: options.aiLimits } : {}),
     ...(options.diskFree !== undefined ? { diskFree: () => options.diskFree! } : {}),
   });
   const wrap = (test: request.Test) => test.set('Host', HOST).set('Origin', ORIGIN);

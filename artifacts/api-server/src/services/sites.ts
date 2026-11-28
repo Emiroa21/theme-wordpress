@@ -42,6 +42,8 @@ export interface SiteManagerDeps {
   /** Inyectable en pruebas. */
   diskFree?: DiskFree;
   onError?: (error: unknown) => void;
+  /** Hay una ejecución de IA usando el sitio activo. */
+  isBusy?: () => boolean;
 }
 
 /**
@@ -176,6 +178,9 @@ export class SiteManager {
   activate(slug: string): Site {
     this.#assertExists(slug);
     if (slug === this.#activeSlug && this.#runtime.getStatus().state !== 'error') return this.get(slug);
+    if (this.#deps.isBusy?.()) {
+      throw new HttpError(409, 'AI_BUSY', 'Hay una ejecución de IA en curso: espera o cancélala antes de cambiar de sitio.');
+    }
     const context = this.#context(slug);
     this.#assertUnlocked(context.paths);
     const next = this.#deps.runtimeFactory(slug);

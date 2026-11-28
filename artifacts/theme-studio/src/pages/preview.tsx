@@ -1,31 +1,14 @@
 import { getGetPreviewInfoQueryKey, useGetPreviewInfo, type Viewport } from '@workspace/api-client-react';
 import { clsx } from 'clsx';
 import { ExternalLink, Monitor, RefreshCw, Smartphone, Tablet } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { Alert, Button, Input, LinkButton, PageHeader, Spinner } from '../components/ui';
 import { errorMessage } from '../lib/errors';
+import { useFitScale } from '../lib/fit-scale';
 import { SITE_PATH } from '../lib/studio';
 
 const ICONS = { desktop: Monitor, tablet: Tablet, mobile: Smartphone } as const;
-
-/** Escala el lienzo para que el viewport elegido quepa en el ancho disponible. */
-function useFitScale(width: number) {
-  // Referencia por estado: el lienzo aparece después de cargar los datos.
-  const [element, ref] = useState<HTMLDivElement | null>(null);
-  const [scale, setScale] = useState(1);
-  useEffect(() => {
-    if (!element) return;
-    const observer = new ResizeObserver(([entry]) => {
-      const available = (entry?.contentRect.width ?? width) - 32;
-      // Mientras el lienzo no tiene ancho se conserva la escala anterior.
-      if (available > 0) setScale(Math.min(1, available / width));
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [element, width]);
-  return { ref, scale };
-}
 
 const normalizePath = (value: string) => {
   const trimmed = value.trim() || '/';

@@ -531,7 +531,7 @@ paths:
       tags: [studio]
       operationId: activateSite
       summary: Activar un sitio
-      description: Solo hay un WordPress en marcha. Detiene el actual y arranca el elegido sin bloquear.
+      description: Solo hay un WordPress en marcha. Detiene el actual y arranca el elegido sin bloquear. 409 AI_BUSY si hay una ejecución de IA en curso.
       responses:
         '202':
           description: El sitio pasa a ser el activo; su WordPress arranca en segundo plano.
@@ -546,8 +546,224 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
 
+  /studio/ai:
+    get:
+      tags: [studio]
+      operationId: getAiStatus
+      summary: Estado de la IA y agentes disponibles
+      description: Indica si hay credencial configurada. Nunca devuelve la clave.
+      responses:
+        '200':
+          description: Correcto.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiStatus'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /studio/ai/threads:
+    get:
+      tags: [studio]
+      operationId: listAiThreads
+      summary: Conversaciones del sitio activo
+      responses:
+        '200':
+          description: Correcto.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiThreadList'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [studio]
+      operationId: createAiThread
+      summary: Crear una conversación
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAiThreadRequest'
+      responses:
+        '201':
+          description: Correcto.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiThread'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /studio/ai/threads/{threadId}:
+    parameters:
+      - $ref: '#/components/parameters/ThreadId'
+    get:
+      tags: [studio]
+      operationId: getAiThread
+      summary: Leer una conversación
+      responses:
+        '200':
+          description: Correcto.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiThread'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /studio/ai/threads/{threadId}/messages:
+    parameters:
+      - $ref: '#/components/parameters/ThreadId'
+    post:
+      tags: [studio]
+      operationId: sendAiMessage
+      summary: Enviar un mensaje y arrancar los agentes
+      description: Responde de inmediato; el progreso se consulta con getAiRun. 409 AI_NOT_CONFIGURED o AI_BUSY.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendAiMessageRequest'
+      responses:
+        '202':
+          description: Correcto.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiRunStarted'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /studio/ai/runs/{runId}:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    get:
+      tags: [studio]
+      operationId: getAiRun
+      summary: Progreso de una ejecución
+      parameters:
+        - name: after
+          in: query
+          required: false
+          description: Devuelve solo los eventos con `seq` mayor.
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        '200':
+          description: Correcto.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiRun'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /studio/ai/runs/{runId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    post:
+      tags: [studio]
+      operationId: cancelAiRun
+      summary: Cancelar una ejecución en curso
+      responses:
+        '202':
+          description: Correcto.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiRun'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /studio/ai/runs/{runId}/undo:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    post:
+      tags: [studio]
+      operationId: undoAiRun
+      summary: Deshacer los cambios de archivos de una ejecución
+      description: Restaura los archivos anteriores. No toca los archivos modificados después ni el contenido de WordPress (páginas, entradas, menús).
+      responses:
+        '200':
+          description: Correcto.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiUndoResult'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /studio/ai/runs/{runId}/diff:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    get:
+      tags: [studio]
+      operationId: getAiRunDiff
+      summary: Contenido anterior y actual de un archivo cambiado
+      parameters:
+        - name: path
+          in: query
+          required: true
+          description: Un `path` de los cambios de la ejecución.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 300
+      responses:
+        '200':
+          description: Correcto.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiFileDiff'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
 components:
   parameters:
+    ThreadId:
+      name: threadId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    RunId:
+      name: runId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     SiteSlug:
       name: slug
       in: path
@@ -666,6 +882,8 @@ components:
         - SITE_ACTIVE
         - SITE_CHANGED
         - SITE_IN_USE
+        - AI_NOT_CONFIGURED
+        - AI_BUSY
         - INTERNAL
 
     ApiError:
@@ -812,6 +1030,268 @@ components:
           type: boolean
           description: Borrar también las fuentes (sites/<slug>).
 
+    AiAgentId:
+      type: string
+      enum: [director, designer, builder, writer, reviewer]
+
+    AiAgent:
+      type: object
+      required: [id, name, description]
+      properties:
+        id:
+          $ref: '#/components/schemas/AiAgentId'
+        name:
+          type: string
+        description:
+          type: string
+
+    AiStatus:
+      type: object
+      required: [configured, model, agents]
+      properties:
+        configured:
+          type: boolean
+        model:
+          type: string
+        agents:
+          type: array
+          items:
+            $ref: '#/components/schemas/AiAgent'
+        activeRunId:
+          type: string
+          format: uuid
+          description: Ejecución en curso en el sitio activo, si la hay.
+
+    AiMessage:
+      type: object
+      required: [role, text, agent, at, runId]
+      properties:
+        role:
+          type: string
+          enum: [user, assistant]
+        text:
+          type: string
+        agent:
+          $ref: '#/components/schemas/AiAgentId'
+        at:
+          type: string
+          format: date-time
+        runId:
+          type: string
+          format: uuid
+
+    AiThreadSummary:
+      type: object
+      required: [id, title, createdAt, updatedAt, messageCount]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        messageCount:
+          type: integer
+          minimum: 0
+
+    AiThread:
+      type: object
+      required: [id, title, createdAt, updatedAt, messages]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/AiMessage'
+
+    AiThreadList:
+      type: object
+      required: [threads]
+      properties:
+        threads:
+          type: array
+          items:
+            $ref: '#/components/schemas/AiThreadSummary'
+
+    CreateAiThreadRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+
+    SendAiMessageRequest:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 20000
+        agent:
+          $ref: '#/components/schemas/AiAgentId'
+
+    AiRunStarted:
+      type: object
+      required: [runId]
+      properties:
+        runId:
+          type: string
+          format: uuid
+
+    AiEvent:
+      type: object
+      required: [seq, at, agent, type, message]
+      properties:
+        seq:
+          type: integer
+          minimum: 1
+        at:
+          type: string
+          format: date-time
+        agent:
+          $ref: '#/components/schemas/AiAgentId'
+        type:
+          type: string
+          enum: [text, tool, file, content, delegate, plan, error]
+        message:
+          type: string
+        ok:
+          type: boolean
+        path:
+          type: string
+
+    AiPlanStep:
+      type: object
+      required: [title, status]
+      properties:
+        title:
+          type: string
+        status:
+          type: string
+          enum: [pending, in_progress, done]
+
+    AiFileChange:
+      type: object
+      required: [path, action]
+      properties:
+        path:
+          type: string
+          description: Relativa a sites/<slug>.
+        action:
+          type: string
+          enum: [created, modified, deleted]
+
+    AiUsage:
+      type: object
+      required: [inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, estimatedCostUsd]
+      properties:
+        inputTokens:
+          type: integer
+          minimum: 0
+        outputTokens:
+          type: integer
+          minimum: 0
+        cacheReadTokens:
+          type: integer
+          minimum: 0
+        cacheWriteTokens:
+          type: integer
+          minimum: 0
+        estimatedCostUsd:
+          type: number
+          minimum: 0
+          description: Estimación orientativa con la tarifa del modelo principal.
+
+    AiRunStatus:
+      type: string
+      enum: [running, done, error, cancelled]
+
+    AiRun:
+      type: object
+      required: [id, threadId, agent, status, startedAt, events, plan, changes, usage, undone]
+      properties:
+        id:
+          type: string
+          format: uuid
+        threadId:
+          type: string
+          format: uuid
+        agent:
+          $ref: '#/components/schemas/AiAgentId'
+        status:
+          $ref: '#/components/schemas/AiRunStatus'
+        startedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+        error:
+          type: string
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/AiEvent'
+        plan:
+          type: array
+          items:
+            $ref: '#/components/schemas/AiPlanStep'
+        changes:
+          type: array
+          items:
+            $ref: '#/components/schemas/AiFileChange'
+        usage:
+          $ref: '#/components/schemas/AiUsage'
+        undone:
+          type: boolean
+
+    AiFileDiff:
+      type: object
+      required: [path, before, current, changedSince]
+      properties:
+        path:
+          type: string
+        before:
+          type: [string, 'null']
+          description: Antes de la ejecución; null si no existía.
+        current:
+          type: [string, 'null']
+          description: Ahora en disco; null si no existe.
+        changedSince:
+          type: boolean
+          description: El archivo cambió después de la ejecución.
+
+    AiUndoResult:
+      type: object
+      required: [restored, skipped]
+      properties:
+        restored:
+          type: array
+          items:
+            type: string
+        skipped:
+          type: array
+          description: Modificados después de la ejecución; se conservan.
+          items:
+            type: string
+
     PackageInfo:
       type: object
       required: [slug, name, version, fileCount]
@@ -947,7 +1427,7 @@ components:
           type: string
         kind:
           type: string
-          enum: [settings, sync, export, delete, file, blueprint, runtime, site]
+          enum: [settings, sync, export, delete, file, blueprint, runtime, site, ai]
         message:
           type: string
           examples: [Tema sincronizado]

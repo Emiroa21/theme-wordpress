@@ -17,6 +17,8 @@ import { SettingsPage } from './pages/settings';
 import { SitesPage } from './pages/sites';
 import { Spinner } from './components/ui';
 
+import { AiPage } from './pages/ai';
+
 // El editor (CodeMirror) es la parte más pesada: se descarga solo al abrir «Código fuente».
 const FilesPage = lazy(() => import('./pages/files').then((m) => ({ default: m.FilesPage })));
 
@@ -45,6 +47,7 @@ createRoot(document.getElementById('root')!).render(
             <Suspense fallback={<Spinner />}>
               <Switch>
                 <Route path="/" component={OverviewPage} />
+                <Route path="/ai" component={AiPage} />
                 <Route path="/sites" component={SitesPage} />
                 <Route path="/files" component={FilesPage} />
                 <Route path="/preview" component={PreviewPage} />

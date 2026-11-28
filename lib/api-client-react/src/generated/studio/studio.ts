@@ -26,8 +26,16 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AiFileDiff,
+  AiRun,
+  AiRunStarted,
+  AiStatus,
+  AiThread,
+  AiThreadList,
+  AiUndoResult,
   BadRequestResponse,
   ConflictResponse,
+  CreateAiThreadRequest,
   CreateExportRequest,
   CreateSiteRequest,
   DeleteExportRequest,
@@ -38,6 +46,8 @@ import type {
   FileContent,
   FileTreeList,
   ForbiddenResponse,
+  GetAiRunDiffParams,
+  GetAiRunParams,
   GetFileParams,
   InsufficientStorageResponse,
   InternalErrorResponse,
@@ -47,6 +57,7 @@ import type {
   RuntimeStartingResponse,
   SaveFileRequest,
   SaveFileResult,
+  SendAiMessageRequest,
   Site,
   SiteList,
   StorageInfo,
@@ -1783,7 +1794,7 @@ export const getActivateSiteUrl = (slug: string) => {
 };
 
 /**
- * Solo hay un WordPress en marcha. Detiene el actual y arranca el elegido sin bloquear.
+ * Solo hay un WordPress en marcha. Detiene el actual y arranca el elegido sin bloquear. 409 AI_BUSY si hay una ejecución de IA en curso.
  * @summary Activar un sitio
  */
 export const activateSite = async (
@@ -1842,7 +1853,7 @@ export type ActivateSiteMutationError = ErrorType<
 export type ActivateSiteMutationVariables = { slug: string };
 
 /**
- * Solo hay un WordPress en marcha. Detiene el actual y arranca el elegido sin bloquear.
+ * Solo hay un WordPress en marcha. Detiene el actual y arranca el elegido sin bloquear. 409 AI_BUSY si hay una ejecución de IA en curso.
  * @summary Activar un sitio
  */
 export const useActivateSite = <
@@ -1864,3 +1875,707 @@ export const useActivateSite = <
 > => {
   return useMutation(getActivateSiteMutationOptions(options));
 };
+export const getGetAiStatusUrl = () => {
+  return `/studio/ai`;
+};
+
+/**
+ * Indica si hay credencial configurada. Nunca devuelve la clave.
+ * @summary Estado de la IA y agentes disponibles
+ */
+export const getAiStatus = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<AiStatus> => {
+  return customFetch<AiStatus>(getGetAiStatusUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getGetAiStatusQueryKey = () => {
+  return [`/studio/ai`] as const;
+};
+
+export const getGetAiStatusQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAiStatus>>,
+  TError = ErrorType<ForbiddenResponse>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getAiStatus>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetAiStatusQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getAiStatus>>> = ({ signal }) =>
+    getAiStatus({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAiStatus>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAiStatusQueryResult = NonNullable<Awaited<ReturnType<typeof getAiStatus>>>;
+export type GetAiStatusQueryError = ErrorType<ForbiddenResponse>;
+
+/**
+ * Indica si hay credencial configurada. Nunca devuelve la clave.
+ * @summary Estado de la IA y agentes disponibles
+ */
+export function useGetAiStatus<
+  TData = Awaited<ReturnType<typeof getAiStatus>>,
+  TError = ErrorType<ForbiddenResponse>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getAiStatus>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAiStatusQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getListAiThreadsUrl = () => {
+  return `/studio/ai/threads`;
+};
+
+/**
+ * @summary Conversaciones del sitio activo
+ */
+export const listAiThreads = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<AiThreadList> => {
+  return customFetch<AiThreadList>(getListAiThreadsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getListAiThreadsQueryKey = () => {
+  return [`/studio/ai/threads`] as const;
+};
+
+export const getListAiThreadsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listAiThreads>>,
+  TError = ErrorType<ForbiddenResponse>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof listAiThreads>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListAiThreadsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listAiThreads>>> = ({ signal }) =>
+    listAiThreads({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listAiThreads>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListAiThreadsQueryResult = NonNullable<Awaited<ReturnType<typeof listAiThreads>>>;
+export type ListAiThreadsQueryError = ErrorType<ForbiddenResponse>;
+
+/** @summary Conversaciones del sitio activo */
+export function useListAiThreads<
+  TData = Awaited<ReturnType<typeof listAiThreads>>,
+  TError = ErrorType<ForbiddenResponse>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof listAiThreads>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListAiThreadsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getCreateAiThreadUrl = () => {
+  return `/studio/ai/threads`;
+};
+
+/**
+ * @summary Crear una conversación
+ */
+export const createAiThread = async (
+  createAiThreadRequest: CreateAiThreadRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<AiThread> => {
+  return customFetch<AiThread>(getCreateAiThreadUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createAiThreadRequest),
+  });
+};
+
+export const getCreateAiThreadMutationKey = () => ['createAiThread'] as const;
+
+export const getCreateAiThreadMutationOptions = <
+  TError = ErrorType<BadRequestResponse | ForbiddenResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createAiThread>>,
+    TError,
+    CreateAiThreadMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createAiThread>>,
+  TError,
+  CreateAiThreadMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCreateAiThreadMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createAiThread>>,
+    CreateAiThreadMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createAiThread(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateAiThreadMutationResult = NonNullable<Awaited<ReturnType<typeof createAiThread>>>;
+export type CreateAiThreadMutationBody = BodyType<CreateAiThreadRequest>;
+export type CreateAiThreadMutationError = ErrorType<BadRequestResponse | ForbiddenResponse>;
+export type CreateAiThreadMutationVariables = { data: BodyType<CreateAiThreadRequest> };
+
+/** @summary Crear una conversación */
+export const useCreateAiThread = <
+  TError = ErrorType<BadRequestResponse | ForbiddenResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createAiThread>>,
+    TError,
+    CreateAiThreadMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createAiThread>>,
+  TError,
+  CreateAiThreadMutationVariables,
+  TContext
+> => {
+  return useMutation(getCreateAiThreadMutationOptions(options));
+};
+export const getGetAiThreadUrl = (threadId: string) => {
+  return `/studio/ai/threads/${threadId}`;
+};
+
+/**
+ * @summary Leer una conversación
+ */
+export const getAiThread = async (
+  threadId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<AiThread> => {
+  return customFetch<AiThread>(getGetAiThreadUrl(threadId), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getGetAiThreadQueryKey = (threadId: string) => {
+  return [`/studio/ai/threads/${threadId}`] as const;
+};
+
+export const getGetAiThreadQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAiThread>>,
+  TError = ErrorType<ForbiddenResponse | NotFoundResponse>,
+>(
+  threadId: string,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getAiThread>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetAiThreadQueryKey(threadId);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getAiThread>>> = ({ signal }) =>
+    getAiThread(threadId, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: threadId !== null && threadId !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getAiThread>>, TError, TData> & {
+    queryKey: QueryKey;
+  };
+};
+
+export type GetAiThreadQueryResult = NonNullable<Awaited<ReturnType<typeof getAiThread>>>;
+export type GetAiThreadQueryError = ErrorType<ForbiddenResponse | NotFoundResponse>;
+
+/** @summary Leer una conversación */
+export function useGetAiThread<
+  TData = Awaited<ReturnType<typeof getAiThread>>,
+  TError = ErrorType<ForbiddenResponse | NotFoundResponse>,
+>(
+  threadId: string,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getAiThread>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAiThreadQueryOptions(threadId, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getSendAiMessageUrl = (threadId: string) => {
+  return `/studio/ai/threads/${threadId}/messages`;
+};
+
+/**
+ * Responde de inmediato; el progreso se consulta con getAiRun. 409 AI_NOT_CONFIGURED o AI_BUSY.
+ * @summary Enviar un mensaje y arrancar los agentes
+ */
+export const sendAiMessage = async (
+  threadId: string,
+  sendAiMessageRequest: SendAiMessageRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<AiRunStarted> => {
+  return customFetch<AiRunStarted>(getSendAiMessageUrl(threadId), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(sendAiMessageRequest),
+  });
+};
+
+export const getSendAiMessageMutationKey = () => ['sendAiMessage'] as const;
+
+export const getSendAiMessageMutationOptions = <
+  TError = ErrorType<BadRequestResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendAiMessage>>,
+    TError,
+    SendAiMessageMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof sendAiMessage>>,
+  TError,
+  SendAiMessageMutationVariables,
+  TContext
+> => {
+  const mutationKey = getSendAiMessageMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof sendAiMessage>>,
+    SendAiMessageMutationVariables
+  > = (props) => {
+    const { threadId, data } = props ?? {};
+
+    return sendAiMessage(threadId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SendAiMessageMutationResult = NonNullable<Awaited<ReturnType<typeof sendAiMessage>>>;
+export type SendAiMessageMutationBody = BodyType<SendAiMessageRequest>;
+export type SendAiMessageMutationError = ErrorType<
+  BadRequestResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse
+>;
+export type SendAiMessageMutationVariables = {
+  threadId: string;
+  data: BodyType<SendAiMessageRequest>;
+};
+
+/**
+ * Responde de inmediato; el progreso se consulta con getAiRun. 409 AI_NOT_CONFIGURED o AI_BUSY.
+ * @summary Enviar un mensaje y arrancar los agentes
+ */
+export const useSendAiMessage = <
+  TError = ErrorType<BadRequestResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendAiMessage>>,
+    TError,
+    SendAiMessageMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof sendAiMessage>>,
+  TError,
+  SendAiMessageMutationVariables,
+  TContext
+> => {
+  return useMutation(getSendAiMessageMutationOptions(options));
+};
+export const getGetAiRunUrl = (runId: string, params?: GetAiRunParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/studio/ai/runs/${runId}?${stringifiedParams}`
+    : `/studio/ai/runs/${runId}`;
+};
+
+/**
+ * @summary Progreso de una ejecución
+ */
+export const getAiRun = async (
+  runId: string,
+  params?: GetAiRunParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<AiRun> => {
+  return customFetch<AiRun>(getGetAiRunUrl(runId, params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getGetAiRunQueryKey = (runId: string, params?: GetAiRunParams) => {
+  return [`/studio/ai/runs/${runId}`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetAiRunQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAiRun>>,
+  TError = ErrorType<BadRequestResponse | ForbiddenResponse | NotFoundResponse>,
+>(
+  runId: string,
+  params?: GetAiRunParams,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getAiRun>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetAiRunQueryKey(runId, params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getAiRun>>> = ({ signal }) =>
+    getAiRun(runId, params, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: runId !== null && runId !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getAiRun>>, TError, TData> & {
+    queryKey: QueryKey;
+  };
+};
+
+export type GetAiRunQueryResult = NonNullable<Awaited<ReturnType<typeof getAiRun>>>;
+export type GetAiRunQueryError = ErrorType<
+  BadRequestResponse | ForbiddenResponse | NotFoundResponse
+>;
+
+/** @summary Progreso de una ejecución */
+export function useGetAiRun<
+  TData = Awaited<ReturnType<typeof getAiRun>>,
+  TError = ErrorType<BadRequestResponse | ForbiddenResponse | NotFoundResponse>,
+>(
+  runId: string,
+  params?: GetAiRunParams,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getAiRun>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAiRunQueryOptions(runId, params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getCancelAiRunUrl = (runId: string) => {
+  return `/studio/ai/runs/${runId}/cancel`;
+};
+
+/**
+ * @summary Cancelar una ejecución en curso
+ */
+export const cancelAiRun = async (
+  runId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<AiRun> => {
+  return customFetch<AiRun>(getCancelAiRunUrl(runId), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export const getCancelAiRunMutationKey = () => ['cancelAiRun'] as const;
+
+export const getCancelAiRunMutationOptions = <
+  TError = ErrorType<ForbiddenResponse | NotFoundResponse | ConflictResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof cancelAiRun>>,
+    TError,
+    CancelAiRunMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof cancelAiRun>>,
+  TError,
+  CancelAiRunMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCancelAiRunMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof cancelAiRun>>,
+    CancelAiRunMutationVariables
+  > = (props) => {
+    const { runId } = props ?? {};
+
+    return cancelAiRun(runId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CancelAiRunMutationResult = NonNullable<Awaited<ReturnType<typeof cancelAiRun>>>;
+
+export type CancelAiRunMutationError = ErrorType<
+  ForbiddenResponse | NotFoundResponse | ConflictResponse
+>;
+export type CancelAiRunMutationVariables = { runId: string };
+
+/** @summary Cancelar una ejecución en curso */
+export const useCancelAiRun = <
+  TError = ErrorType<ForbiddenResponse | NotFoundResponse | ConflictResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof cancelAiRun>>,
+    TError,
+    CancelAiRunMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof cancelAiRun>>,
+  TError,
+  CancelAiRunMutationVariables,
+  TContext
+> => {
+  return useMutation(getCancelAiRunMutationOptions(options));
+};
+export const getUndoAiRunUrl = (runId: string) => {
+  return `/studio/ai/runs/${runId}/undo`;
+};
+
+/**
+ * Restaura los archivos anteriores. No toca los archivos modificados después ni el contenido de WordPress (páginas, entradas, menús).
+ * @summary Deshacer los cambios de archivos de una ejecución
+ */
+export const undoAiRun = async (
+  runId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<AiUndoResult> => {
+  return customFetch<AiUndoResult>(getUndoAiRunUrl(runId), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export const getUndoAiRunMutationKey = () => ['undoAiRun'] as const;
+
+export const getUndoAiRunMutationOptions = <
+  TError = ErrorType<ForbiddenResponse | NotFoundResponse | ConflictResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof undoAiRun>>,
+    TError,
+    UndoAiRunMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof undoAiRun>>,
+  TError,
+  UndoAiRunMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUndoAiRunMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof undoAiRun>>,
+    UndoAiRunMutationVariables
+  > = (props) => {
+    const { runId } = props ?? {};
+
+    return undoAiRun(runId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UndoAiRunMutationResult = NonNullable<Awaited<ReturnType<typeof undoAiRun>>>;
+
+export type UndoAiRunMutationError = ErrorType<
+  ForbiddenResponse | NotFoundResponse | ConflictResponse
+>;
+export type UndoAiRunMutationVariables = { runId: string };
+
+/**
+ * Restaura los archivos anteriores. No toca los archivos modificados después ni el contenido de WordPress (páginas, entradas, menús).
+ * @summary Deshacer los cambios de archivos de una ejecución
+ */
+export const useUndoAiRun = <
+  TError = ErrorType<ForbiddenResponse | NotFoundResponse | ConflictResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof undoAiRun>>,
+    TError,
+    UndoAiRunMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof undoAiRun>>,
+  TError,
+  UndoAiRunMutationVariables,
+  TContext
+> => {
+  return useMutation(getUndoAiRunMutationOptions(options));
+};
+export const getGetAiRunDiffUrl = (runId: string, params: GetAiRunDiffParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/studio/ai/runs/${runId}/diff?${stringifiedParams}`
+    : `/studio/ai/runs/${runId}/diff`;
+};
+
+/**
+ * @summary Contenido anterior y actual de un archivo cambiado
+ */
+export const getAiRunDiff = async (
+  runId: string,
+  params: GetAiRunDiffParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<AiFileDiff> => {
+  return customFetch<AiFileDiff>(getGetAiRunDiffUrl(runId, params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getGetAiRunDiffQueryKey = (runId: string, params?: GetAiRunDiffParams) => {
+  return [`/studio/ai/runs/${runId}/diff`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetAiRunDiffQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAiRunDiff>>,
+  TError = ErrorType<BadRequestResponse | ForbiddenResponse | NotFoundResponse>,
+>(
+  runId: string,
+  params: GetAiRunDiffParams,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getAiRunDiff>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetAiRunDiffQueryKey(runId, params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getAiRunDiff>>> = ({ signal }) =>
+    getAiRunDiff(runId, params, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: runId !== null && runId !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getAiRunDiff>>, TError, TData> & {
+    queryKey: QueryKey;
+  };
+};
+
+export type GetAiRunDiffQueryResult = NonNullable<Awaited<ReturnType<typeof getAiRunDiff>>>;
+export type GetAiRunDiffQueryError = ErrorType<
+  BadRequestResponse | ForbiddenResponse | NotFoundResponse
+>;
+
+/** @summary Contenido anterior y actual de un archivo cambiado */
+export function useGetAiRunDiff<
+  TData = Awaited<ReturnType<typeof getAiRunDiff>>,
+  TError = ErrorType<BadRequestResponse | ForbiddenResponse | NotFoundResponse>,
+>(
+  runId: string,
+  params: GetAiRunDiffParams,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getAiRunDiff>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAiRunDiffQueryOptions(runId, params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}

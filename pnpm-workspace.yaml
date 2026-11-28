@@ -8,6 +8,7 @@ catalog:
   "@types/react": ^19.2.0
   react: ^19.2.0
   zod: ^4.1.0
+  "@anthropic-ai/sdk": ^1.14.0
   "@tanstack/react-query": ^5.90.0
   orval: ^8.0.0
   "@redocly/cli": ^2.0.0

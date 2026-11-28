@@ -32,6 +32,16 @@ export function GuidePage() {
           </p>
         </Section>
 
+        <Section title="Trabajar con los agentes">
+          <ul className="space-y-1">
+            <li><strong>Director</strong> (automático) planifica y reparte; usa un agente concreto para un retoque.</li>
+            <li><strong>Diseñador</strong>, <strong>Constructor</strong> y <strong>Redactor</strong> cambian estilos, plantillas y contenido; el <strong>Revisor</strong> solo comprueba.</li>
+            <li>Di qué negocio es, para quién, el tono y las páginas que necesitas.</li>
+            <li>Revisa la tarjeta «Cambios» y usa «Deshacer ejecución» si no te convence (no revierte páginas ni menús).</li>
+            <li>No inventan datos verificables: sustituye los marcadores entre corchetes.</li>
+          </ul>
+        </Section>
+
         <Section title="Flujo recomendado">
           <ol className="space-y-1">
             <li>Pide cambios concretos al tema o al plugin (o edítalos en «Código fuente»).</li>

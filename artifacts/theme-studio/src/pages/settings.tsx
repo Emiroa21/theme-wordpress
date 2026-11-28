@@ -12,9 +12,9 @@ import { Plus, Save, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { useToast } from '../components/toast';
-import { Alert, Button, Card, Field, Input, PageHeader, Spinner } from '../components/ui';
+import { Badge, Alert, Button, Card, Field, Input, PageHeader, Spinner } from '../components/ui';
 import { errorDiagnostics, errorMessage } from '../lib/errors';
-import { useInvalidateStudio, useStudio } from '../lib/studio';
+import { useAiStatus, useInvalidateStudio, useStudio } from '../lib/studio';
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
@@ -243,6 +243,32 @@ function BlueprintForm({ initial }: { initial: StudioBlueprint }) {
   );
 }
 
+function AiSettings() {
+  const status = useAiStatus();
+  if (status.isLoading) return <Spinner />;
+  if (!status.data) return <Alert title="No se pudo consultar la IA">{errorMessage(status.error)}</Alert>;
+  return (
+    <Card
+      title="Inteligencia artificial"
+      description="Los agentes de «Estudio IA» usan tu cuenta de Anthropic."
+      actions={<Badge tone={status.data.configured ? 'success' : 'warning'}>{status.data.configured ? 'Clave configurada' : 'Sin clave'}</Badge>}
+    >
+      <div className="space-y-2 text-sm text-zinc-700">
+        <p>
+          Modelo: <code>{status.data.model}</code>. La clave solo la lee la API local: nunca llega al navegador ni a Git.
+        </p>
+        {!status.data.configured && (
+          <ol className="ml-4 list-decimal space-y-1">
+            <li>Copia <code>.env.example</code> como <code>.env.local</code> en la raíz del proyecto.</li>
+            <li>Escribe tu clave después de <code>ANTHROPIC_API_KEY=</code>.</li>
+            <li>Detén y vuelve a arrancar <code>pnpm dev</code>.</li>
+          </ol>
+        )}
+      </div>
+    </Card>
+  );
+}
+
 export function SettingsPage() {
   const studio = useStudio();
   const blueprint = useGetBlueprint();
@@ -250,6 +276,7 @@ export function SettingsPage() {
     <>
       <PageHeader title="Marca y ajustes" description="Identidad del estudio y del tema, y el preset con el que se inicializa un sitio limpio." />
       <div className="space-y-6">
+        <AiSettings />
         {studio.isLoading ? <Spinner /> : studio.data ? <BrandForm initial={studio.data.settings} /> : <Alert>{errorMessage(studio.error)}</Alert>}
         {blueprint.isLoading ? <Spinner /> : blueprint.data ? <BlueprintForm initial={blueprint.data} /> : <Alert title="No se pudo leer el blueprint">{errorMessage(blueprint.error)}</Alert>}
       </div>

@@ -15,6 +15,7 @@ import {
 import { clsx } from 'clsx';
 import { AlertCircle, AlertTriangle, CheckCircle2, ChevronRight, FileCode2, FilePlus2, Folder, Loader2, RotateCcw, Save } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearch } from 'wouter';
 
 import { CodeEditor } from '../components/code-editor';
 import { useToast } from '../components/toast';
@@ -333,7 +334,12 @@ function NewFileDialog({ open, onOpenChange, onCreate }: { open: boolean; onOpen
 
 export function FilesPage() {
   const files = useListFiles();
-  const [selected, setSelected] = useState<Selection | null>(null);
+  const query = new URLSearchParams(useSearch());
+  const [selected, setSelected] = useState<Selection | null>(() => {
+    const root = query.get('root');
+    const path = query.get('path');
+    return (root === 'theme' || root === 'plugin') && path ? { root, path } : null;
+  });
   const [dirty, setDirty] = useState(false);
   const [creating, setCreating] = useState(false);
 

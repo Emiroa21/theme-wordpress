@@ -8,10 +8,11 @@ import {
   useListSites,
   useUpdateSite,
 } from '@workspace/api-client-react';
-import { Check, Package, Pencil, Play, Plus, Trash2 } from 'lucide-react';
+import { Check, Package, Pencil, Play, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { Link } from 'wouter';
 
+import { CreateWithAiDialog } from '../components/ai/create-with-ai';
 import { ConfirmDialog } from '../components/confirm-dialog';
 import { useToast } from '../components/toast';
 import { Alert, Badge, Button, Field, Input, PageHeader, Spinner } from '../components/ui';
@@ -192,6 +193,7 @@ export function SitesPage() {
   const invalidate = useInvalidateSites();
   const sites = useListSites({ query: { queryKey: getListSitesQueryKey() } });
   const [creating, setCreating] = useState(false);
+  const [withAi, setWithAi] = useState(false);
   const [editing, setEditing] = useState<Site | null>(null);
   const [deleting, setDeleting] = useState<Site | null>(null);
   const activate = useActivateSite({
@@ -210,9 +212,14 @@ export function SitesPage() {
         title="Sitios"
         description="Cada sitio tiene su propio WordPress, base de datos y tema. Solo uno está en marcha a la vez."
         actions={
-          <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setCreating(true)}>
-            Nuevo sitio
-          </Button>
+          <>
+            <Button icon={<Plus className="size-4" />} onClick={() => setCreating(true)}>
+              Nuevo sitio
+            </Button>
+            <Button variant="primary" icon={<Sparkles className="size-4" />} onClick={() => setWithAi(true)}>
+              Crear con IA
+            </Button>
+          </>
         }
       />
       {sites.isLoading && <Spinner />}
@@ -268,6 +275,7 @@ export function SitesPage() {
         ))}
       </ul>
       <CreateDialog open={creating} onOpenChange={setCreating} />
+      {withAi && <CreateWithAiDialog open onOpenChange={setWithAi} />}
       {editing && <EditDialog key={editing.slug} site={editing} onClose={() => setEditing(null)} />}
       {deleting && <DeleteDialog key={deleting.slug} site={deleting} onClose={() => setDeleting(null)} />}
     </>

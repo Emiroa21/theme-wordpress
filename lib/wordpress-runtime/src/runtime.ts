@@ -28,7 +28,15 @@ const RESULT_MARKER = '@@STUDIO_RESULT@@';
  * Scripts PHP internos permitidos (todos en wordpress/runtime). Ningún endpoint
  * puede ejecutar código PHP enviado por el cliente: solo estos nombres.
  */
-export const INTERNAL_SCRIPTS = ['seed', 'secure-admin', 'info', 'login', 'sync-theme', 'export-sql'] as const;
+export const INTERNAL_SCRIPTS = [
+  'seed',
+  'secure-admin',
+  'info',
+  'login',
+  'sync-theme',
+  'export-sql',
+  'content',
+] as const;
 export type InternalScript = (typeof INTERNAL_SCRIPTS)[number];
 
 export interface RuntimeLogger {
@@ -238,6 +246,8 @@ export class WordPressRuntime {
         DISABLE_WP_CRON: true,
         // Permite a los plugins saber que corren en el estudio (p. ej. no importar temas sobre montajes en vivo).
         STUDIO_RUNTIME: true,
+        // Sin cachés de patrones ni de theme.json: los archivos nuevos se ven al recargar.
+        WP_DEVELOPMENT_MODE: 'theme',
         WP_DEBUG: false,
         AUTOMATIC_UPDATER_DISABLED: true,
         WP_AUTO_UPDATE_CORE: false,

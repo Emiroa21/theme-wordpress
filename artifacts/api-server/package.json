@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "catalog:",
     "@workspace/api-zod": "workspace:*",
     "@workspace/wordpress-runtime": "workspace:*",
     "archiver": "catalog:",

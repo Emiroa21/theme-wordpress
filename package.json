@@ -20,6 +20,7 @@
     "wp:export": "tsx scripts/wp.ts export",
     "wp:check": "tsx scripts/wp.ts check",
     "wp:reset": "tsx scripts/wp.ts reset",
+    "test:content": "tsx scripts/content-tests.ts",
     "test:puente": "tsx scripts/puente-tests.ts",
     "test:puente:e2e": "tsx scripts/puente-e2e.ts"
   },

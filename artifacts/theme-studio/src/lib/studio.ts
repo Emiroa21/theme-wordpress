@@ -1,5 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { getGetStudioQueryKey, getListSitesQueryKey, useGetStudio } from '@workspace/api-client-react';
+import {
+  getGetAiStatusQueryKey,
+  getGetStudioQueryKey,
+  getListSitesQueryKey,
+  useGetAiStatus,
+  useGetStudio,
+} from '@workspace/api-client-react';
 
 /**
  * Estado general del estudio. Mientras WordPress arranca se refresca cada 2 s;
@@ -26,6 +32,16 @@ export function useInvalidateSites() {
     await client.invalidateQueries({ queryKey: getListSitesQueryKey() });
     await client.invalidateQueries({ queryKey: getGetStudioQueryKey() });
   };
+}
+
+/** Estado de la IA; se refresca más a menudo mientras hay una ejecución. */
+export function useAiStatus() {
+  return useGetAiStatus({
+    query: {
+      queryKey: getGetAiStatusQueryKey(),
+      refetchInterval: (query) => (query.state.data?.activeRunId ? 2000 : 15000),
+    },
+  });
 }
 
 /** Rutas que se abren por navegación (no por fetch): acceso rápido y descargas. */

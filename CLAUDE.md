@@ -41,6 +41,7 @@ pnpm wp:sync                  # overrides del Editor del sitio -> archivos del t
 pnpm wp:export theme|plugin|puente|backup|sql
 pnpm wp:check
 pnpm wp:reset --confirm-delete-local-data
+pnpm test:content                # content.php (IA) en un WordPress real
 pnpm test:puente                 # pruebas PHP de Puente Sync en un WordPress real
 pnpm test:puente:e2e             # extremo a extremo con 3 sitios (puertos 8801-8803)
 ```
@@ -56,7 +57,8 @@ pnpm test:puente:e2e             # extremo a extremo con 3 sitios (puertos 8801-
 7. **Cuotas de exportación**: 512 MiB por archivo, 2 GiB en total, 128 MiB libres reservados (editables 1 MB–1 TB, por archivo ≤ total). Al excederse: HTTP **507** `EXPORT_SPACE_LIMIT`. Un error de capacidad nunca dispara la limpieza por retención. Borrado con confirmación; **409** si la exportación se está descargando.
 8. **Arranque del runtime no bloqueante**: `starting → ready | error`; mientras tanto `/api/wordpress/*` responde **503** con `Retry-After`. Contraseña de admin aleatoria de 384 bits, nunca devuelta ni registrada.
 9. Interfaz del panel **100 % en español**.
-10. Al terminar cualquier cambio: `pnpm run typecheck` y `pnpm wp:check`.
+10. **IA:** la clave solo en `.env.local`; los agentes escriben únicamente en el tema del sitio activo y el PHP generado se limita a patrones sin lógica.
+11. Al terminar cualquier cambio: `pnpm run typecheck` y `pnpm wp:check`.
 
 ## Persistencia
 
@@ -98,16 +100,21 @@ pnpm test:puente:e2e             # extremo a extremo con 3 sitios (puertos 8801-
 ## Panel (`artifacts/theme-studio`)
 
 - `pnpm dev` arranca API (8787) + panel Vite (5173). Abre **http://localhost:5173**: Vite reenvía todo `/api` a la API conservando el Host, y `src/dev.ts` de la API fija `STUDIO_PUBLIC_ORIGIN=http://localhost:5173`, así que WordPress genera sus URLs con el origen del panel.
-- Pantallas en `src/pages/`: Resumen (`/`), Código fuente (`/files`, CodeMirror cargado de forma diferida), Vista previa (`/preview`), Exportaciones (`/exports`), Marca y ajustes (`/settings`, incluye el blueprint) y Guía (`/guide`).
+- Pantallas en `src/pages/`: Resumen (`/`), Sitios (`/sites`, incluye «Crear con IA»), Estudio IA (`/ai`, componentes en `components/ai/`), Código fuente (`/files`, CodeMirror cargado de forma diferida), Vista previa (`/preview`), Exportaciones (`/exports`), Marca y ajustes (`/settings`, incluye el blueprint) y Guía (`/guide`).
 - Datos solo con hooks de `@workspace/api-client-react`. Orval genera `useQuery` para GET y `useMutation` para escrituras; los hooks devuelven el cuerpo tipado y los errores llegan como `ApiRequestError` (`src/lib/errors.ts`). Pasa `queryKey: getXxxQueryKey()` cuando des opciones de query.
 - Navegaciones permitidas sin hook: `/api/studio/login`, `/api/studio/download/:id` y el `<iframe>` de `/api/wordpress/` (`src/lib/studio.ts`).
 - `ErrorBoundary` global y por pantalla (se reinicia al navegar); avisos con `useToast()`; confirmaciones irreversibles con `ConfirmDialog`. El color de acento de la marca se aplica en vivo (`--studio-accent`).
 - La validación del editor comprueba gramática de bloques, JSON, PHP y JS; no comprueba que el HTML guardado coincida con lo que generaría cada bloque (eso lo detecta el Editor del sitio).
 
+## Agentes de IA (`artifacts/api-server/src/ai`)
+
+- `AiManager` (una ejecución a la vez) → `runAgentLoop` (Tool Runner) → herramientas de `tools.ts`. Las pruebas usan `test/fake-anthropic.ts`, nunca la API real.
+
 ## Skills del proyecto (`.claude/skills/`)
 
 - `openapi-orval-contract` — al tocar endpoints o llamadas de datos.
 - `php-wasm-sqlite-guard` — al tocar `lib/wordpress-runtime` o `wordpress/runtime`.
+- `ai-agents` — al tocar `artifacts/api-server/src/ai` o `content.php`.
 - `wp-fse-block-theme` — al tocar `studio-theme` o `studio-blocks`.
 
 ## Fases
@@ -121,7 +128,7 @@ pnpm test:puente:e2e             # extremo a extremo con 3 sitios (puertos 8801-
 Descartado: puente de compatibilidad para plugins de migración de terceros (All-in-One WP Migration). La exportación SQL y la migración de Puente Sync cubren esa necesidad.
 
 7. Multisitio: `sites/<slug>`, `SiteManager`, rutas `/api/studio/sites`, pantalla «Sitios». ✅ Ver `docs/multisite.md`.
-8. Núcleo de agentes de IA (Director, Diseñador, Constructor, Redactor, Revisor) en `api-server`. Pendiente.
-9. Panel «Estudio IA» y «Crear sitio con IA». Pendiente.
+8. Núcleo de agentes de IA (Director, Diseñador, Constructor, Redactor, Revisor) en `api-server`. ✅ Ver `docs/ai-agents.md`; sin probar con la API real de Anthropic.
+9. Panel «Estudio IA» y «Crear sitio con IA». ✅ Probado con IA simulada; falta la prueba con la API real.
 
 Trabajo en paralelo: cada tarea tiene archivos propietarios distintos y nunca comparte la base SQLite ni `.local/`.

@@ -13,6 +13,8 @@ Abre **http://localhost:5173**. La primera vez descarga WordPress (necesita red)
 
 En **Sitios** se crean y activan varios sitios; cada uno guarda sus fuentes en `sites/<slug>` (ver [docs/multisite.md](docs/multisite.md)).
 
+Agentes de IA: copia `.env.example` como `.env.local` con tu `ANTHROPIC_API_KEY` y usa **Estudio IA** o **Sitios → Crear con IA** (ver [docs/ai-agents.md](docs/ai-agents.md)).
+
 ```bash
 pnpm run typecheck
 pnpm test

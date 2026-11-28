@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { getGetStudioQueryKey, getListSitesQueryKey } from '@workspace/api-client-react';
 import { clsx } from 'clsx';
-import { BookOpen, Code2, ExternalLink, Globe, LayoutDashboard, MonitorSmartphone, Package, Palette } from 'lucide-react';
+import { BookOpen, Code2, ExternalLink, Globe, LayoutDashboard, MonitorSmartphone, Package, Palette, Sparkles } from 'lucide-react';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'wouter';
 
@@ -13,6 +13,7 @@ import { SiteSwitcher } from './site-switcher';
 const NAV = [
   { href: '/', label: 'Resumen', icon: LayoutDashboard },
   { href: '/sites', label: 'Sitios', icon: Globe },
+  { href: '/ai', label: 'Estudio IA', icon: Sparkles },
   { href: '/files', label: 'Código fuente', icon: Code2 },
   { href: '/preview', label: 'Vista previa', icon: MonitorSmartphone },
   { href: '/exports', label: 'Exportaciones', icon: Package },
@@ -92,7 +93,8 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       </aside>
       <main className="min-w-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-6xl px-5 py-6 md:px-8 md:py-8">
+        {/* El estudio de IA usa todo el ancho para sus columnas. */}
+        <div className={clsx('mx-auto px-5 py-6 md:px-8 md:py-8', location.startsWith('/ai') ? 'max-w-none' : 'max-w-6xl')}>
           <ErrorBoundary resetKey={location}>
             {/* Remontar al cambiar de sitio descarta borradores y formularios del anterior. */}
             <div key={location === '/sites' ? 'sites' : site}>{children}</div>

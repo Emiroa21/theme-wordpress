@@ -3,6 +3,7 @@ import path from 'node:path';
 import {
   acquireProcessLock,
   activeLockOwner,
+  findProjectRoot,
   resolveStudioPaths,
   WordPressRuntime,
   writeFileAtomic,
@@ -13,6 +14,10 @@ import { loadConfig, siteUrlFor } from './config.js';
 import { createLogger } from './logger.js';
 
 const RETENTION_INTERVAL_MS = 60 * 60 * 1000;
+
+// Secretos locales (ignorados por Git), p. ej. ANTHROPIC_API_KEY. No sobrescriben el entorno.
+const envFile = path.join(findProjectRoot(), '.env.local');
+if (fs.existsSync(envFile)) process.loadEnvFile(envFile);
 
 const config = loadConfig();
 const logger = createLogger(config.nodeEnv);
@@ -54,7 +59,7 @@ try {
 } catch (error) {
   refuse(`No se pudo arrancar el estudio: ${(error as Error).message}`);
 }
-const { app, sites, linter } = studio;
+const { app, sites, ai, linter } = studio;
 
 const siteLockOwner = activeLockOwner(sites.current().paths.lockFile);
 if (siteLockOwner !== null) {
@@ -91,6 +96,7 @@ async function shutdown(signal: string): Promise<void> {
   clearInterval(retention);
   server.close();
   linter.dispose();
+  await ai.stop().catch(() => undefined);
   await sites.stop().catch(() => undefined);
   try {
     if ((JSON.parse(fs.readFileSync(serverFile, 'utf8')) as { pid?: number }).pid === process.pid) {

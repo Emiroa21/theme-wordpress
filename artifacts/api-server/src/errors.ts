@@ -31,6 +31,8 @@ export type ApiErrorCode =
   | 'SITE_ACTIVE'
   | 'SITE_CHANGED'
   | 'SITE_IN_USE'
+  | 'AI_NOT_CONFIGURED'
+  | 'AI_BUSY'
   | 'INTERNAL';
 
 export class HttpError extends Error {
